@@ -8,7 +8,8 @@ import java.util.Set;
  * Decides whether a chunk is kept or deleted, in this order:
  * <ol>
  *   <li>unreadable data: keep (unless keep-unreadable-chunks is off)</li>
- *   <li>zones, spawn radius, keep radius, force-loaded, claims, player points (the protection index)</li>
+ *   <li>zones, spawn radius, keep radius, force-loaded, claims, player points (the protection index,
+ *       see {@link ProtectionIndex#combine} for which one is reported when several apply)</li>
  *   <li>configured block entities: keep</li>
  *   <li>outside max-radius: delete</li>
  *   <li>unreadable with keep-unreadable-chunks off: delete</li>
@@ -20,8 +21,16 @@ import java.util.Set;
  */
 public final class ChunkRules {
 
-    /** The verdict plus, for protections, what protected the chunk. */
-    public record Decision(Verdict verdict, String source) {
+    /**
+     * The verdict plus, for protections, what protected the chunk.
+     *
+     * @param source protection name used for counts, e.g. "GriefDefender" (null if not a protection)
+     * @param detail the exact area, e.g. a claim owner or zone name (null if there's nothing to add)
+     */
+    public record Decision(Verdict verdict, String source, String detail) {
+        public Decision(Verdict verdict, String source) {
+            this(verdict, source, null);
+        }
     }
 
     private static final Decision UNREADABLE_KEPT = new Decision(Verdict.KEEP_UNREADABLE, null);
@@ -67,7 +76,7 @@ public final class ChunkRules {
         }
         ProtectionIndex.Match match = protections.find(chunkX, chunkZ);
         if (match != null) {
-            return new Decision(match.verdict(), match.source());
+            return new Decision(match.verdict(), match.source(), match.detail());
         }
         if (data != null && !keepBlockEntityIds.isEmpty()) {
             for (String id : data.blockEntityIds()) {

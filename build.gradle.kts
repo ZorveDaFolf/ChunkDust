@@ -9,7 +9,7 @@ plugins {
 group = "dev.zorve"
 // Release builds pass the version from the git tag: gradlew build -PreleaseVersion=0.1.0
 version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
-description = "Trims unused chunks by InhabitedTime, with claim protection and backups"
+description = "Trims unused chunks by InhabitedTime, with claim protection"
 
 // Oldest Minecraft line we compile against. Compiling against the oldest supported API
 // keeps us from using methods that only exist on newer servers.
@@ -20,6 +20,21 @@ val testMcVersion = providers.gradleProperty("mcVersion").getOrElse("1.21.11")
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    // Claim plugin APIs. Each repo is limited to its own group so Gradle never asks it for anything else.
+    maven("https://maven.enginehub.org/repo/") {
+        content {
+            includeGroup("com.sk89q.worldguard")
+            includeGroup("com.sk89q.worldedit")
+            // WorldEdit's POM imports this BOM
+            includeGroup("org.enginehub.lin-bus")
+        }
+    }
+    maven("https://repo.glaremasters.me/repository/bloodshot/") {
+        content { includeGroup("com.griefdefender") }
+    }
+    maven("https://jitpack.io") {
+        content { includeGroup("com.github.GriefPrevention") }
+    }
 }
 
 dependencies {
@@ -27,6 +42,18 @@ dependencies {
     // Shipped by the server itself (vanilla uses it for LZ4 region compression), so never shade it.
     // Same net.jpountz package in every version we support.
     compileOnly("at.yawk.lz4:lz4-java:1.8.1")
+
+    // Claim plugins. Only their APIs are compiled against; the plugins themselves are optional at runtime
+    // and their classes are only touched when the plugin is enabled. Non-transitive so their own
+    // dependencies (older Bukkit APIs and so on) never leak onto our classpath.
+    compileOnly("com.griefdefender:api:2.1.1-SNAPSHOT") { isTransitive = false }
+    compileOnly("com.github.GriefPrevention:GriefPrevention:16.18.8") { isTransitive = false }
+    // WorldGuard/WorldEdit: the oldest releases for 1.20.x that run on Java 21 (7.0.22 / 7.4.x need Java 25).
+    // The few calls we make have the same signatures up to WorldGuard 7.0.22 and WorldEdit 7.4.6.
+    compileOnly("com.sk89q.worldguard:worldguard-core:7.0.10") { isTransitive = false }
+    compileOnly("com.sk89q.worldguard:worldguard-bukkit:7.0.10") { isTransitive = false }
+    compileOnly("com.sk89q.worldedit:worldedit-core:7.3.0") { isTransitive = false }
+    compileOnly("com.sk89q.worldedit:worldedit-bukkit:7.3.0") { isTransitive = false }
 
     testImplementation("io.papermc.paper:paper-api:$paperApiVersion")
     testImplementation("at.yawk.lz4:lz4-java:1.8.1")

@@ -13,7 +13,7 @@ ChunkDust reads each chunk's `InhabitedTime` (how long players have been near it
 - Deletes unused chunks by `InhabitedTime`, from inside the server. No stopping the server by hand.
 - Optional extra rules per world: how long ago a chunk was last visited, which Minecraft version last saved it, its generation status, distance from spawn and more.
 - Keeps chunks with things worth keeping, like named or tamed mobs, villagers, item frames and armor stands (optional).
-- Keeps claimed land safe: GriefDefender, GriefPrevention, WorldGuard, Lands, Towny, HuskClaims, Residence and PlotSquared.
+- Keeps claimed land safe: GriefDefender, GriefPrevention and WorldGuard. Lands, Towny, HuskClaims, Residence and PlotSquared are planned.
 - Built-in protections too: spawn radius, manual zones, force-loaded chunks, player logout and respawn points.
 - Dry-run scans with a full report of what would be deleted and why each kept chunk was kept.
 - Per-world settings (threshold, radius limits, on/off).
@@ -69,6 +69,22 @@ Not sure about a spot? Stand in it and run `/dust check`. It tells you whether t
 
 ---
 
+## What keeps a chunk
+
+A chunk is never deleted while any of these covers it:
+
+- **Spawn radius** and **keep radius** from the config.
+- **Protected zones** you add with `/dust protect`. They're saved in `plugins/ChunkDust/zones.yml`.
+- **Force-loaded chunks** (`/forceload`).
+- **Claims and regions** from GriefDefender, GriefPrevention and WorldGuard, plus a few chunks of padding around each one.
+- **Player points:** the area around every player's last logout position and respawn point (bed, respawn anchor or `/spawnpoint`), offline players included. For players who are online, their current position counts.
+
+Scan reports list how many chunks each of these kept, and `/dust check` names the claim, zone or player point that covers your chunk. Run `/dust providers` to see which claim plugins were found and how many areas each one protects.
+
+If a claim plugin, `zones.yml` or the player data can't be read, the scan stops and nothing is deleted. The same goes for a claim plugin that's installed but didn't start. Things you should know about but that don't stop a scan, like a claim plugin you turned off in the config or a protected zone in a world that isn't loaded, show up as warnings in the scan report and in `/dust check`.
+
+---
+
 ## Commands
 
 Main command: `/chunkdust`, alias `/dust`. Running `/dust` in game opens the menu.
@@ -87,12 +103,12 @@ Main command: `/chunkdust`, alias `/dust`. Running `/dust` in game opens the men
 | `/dust status` | Pending job, last run, last scan and providers at a glance |
 | `/dust check` | Check the chunk you're standing in |
 | `/dust radius [world] [minTime]` | Smallest circle and square around spawn that holds every chunk above `minTime`. Useful for a Chunky trim |
-| `/dust protect here <name> [radiusChunks]` | Protect the area around you |
-| `/dust protect area <name> <x1> <z1> <x2> <z2> [world]` | Protect a rectangle (block coordinates) |
+| `/dust protect here <name> [radiusChunks]` | Protect the chunks around you. The radius is in chunks, default 2 (a 5x5 square) |
+| `/dust protect area <name> <x1> <z1> <x2> <z2> [world]` | Protect a rectangle. Corners are block coordinates and are included |
 | `/dust protect remove <name>` | Remove a protected zone |
 | `/dust protect list` | List protected zones |
-| `/dust providers` | Show which claim plugins were found and how many areas each protects |
-| `/dust reload` | Reload the config and messages |
+| `/dust providers` | Show which claim plugins were found, how many areas each protects and which built-in protections are on |
+| `/dust reload` | Reload the config, messages and zones |
 
 Times can be written as `30s`, `5m`, `1h` or `6000t` (ticks). A plain number means seconds.
 
@@ -151,8 +167,13 @@ Trims from the menu need a shift-click to confirm.
 | `defaults.max-radius` | `0` (off) | Delete everything outside this circle, like a Chunky trim. Protections still win |
 | `defaults.delete-unfinished-chunks` | `true` | Remove leftover half-generated chunks |
 | `worlds.<name>.enabled` | `false` | Turn trimming on per world |
-| `protection.default-padding` | `1` | Extra chunks kept around every protected area |
-| `protection.providers.<plugin>` | on | Turn a claim plugin integration on or off, and set its padding |
+| `protection.default-padding` | `1` | Extra chunks kept around every claim |
+| `protection.providers.<plugin>` | on | Turn a claim plugin integration on or off, and set its own padding |
+| `protection.force-loaded-chunks` | `true` | Keep force-loaded chunks |
+| `protection.players.last-logout` | `true` | Keep the chunks around where each player last logged out |
+| `protection.players.respawn-points` | `true` | Keep the chunks around each player's respawn point |
+| `protection.players.radius` | `2` | Chunks kept around each player point (2 means a 5x5 square) |
+| `protection.abort-if-provider-fails` | `true` | Stop and delete nothing if a claim plugin, `zones.yml` or the player data can't be read |
 | `protection.block-entities.enabled` | `false` | Keep chunks with chests, barrels and so on. Off by default because villages and dungeons have chests too |
 | `scan.bossbar` | `true` | Show a progress bar to the player who started a scan |
 | `reports.keep` | `10` | How many scan reports to keep |
@@ -167,7 +188,11 @@ Trims from the menu need a shift-click to confirm.
 - **`InhabitedTime` isn't a build detector.** It counts how long players were nearby, not what they built. A base nobody visits much can have a low value. Use claims, `/dust protect` or padding for anything that matters, and always read the scan first.
 - **Expect a ring of kept chunks** around places people went. Players raise `InhabitedTime` for chunks around them, not just the one they stand in.
 - **Deleted chunks regenerate from the seed.** If you changed the world generator or updated Minecraft since they were made, the new terrain may not line up with the old.
-- **If a claim plugin fails to load its claims, nothing gets deleted.** ChunkDust never treats an error as "nothing is protected".
+- **If a claim plugin fails to load its claims, nothing gets deleted.** ChunkDust never treats an error as "nothing is protected". That includes a claim plugin that's installed but failed to start, and a leftover `plugins/<Plugin>` folder whose plugin isn't loaded (its jar may have failed to load). If you removed a claim plugin for good, delete its folder or set `enabled: false` for it under `protection.providers`.
+- **GriefDefender has to manage every scanned world.** If GriefDefender has no claim data for a world (for example because claims are turned off there), scans stop. Set `protection.providers.griefdefender.enabled: false` only if you protect those areas another way.
+- **Lands, Towny, HuskClaims, Residence and PlotSquared can't be read yet.** If one of them is installed, scans stop with an error until you set `enabled: false` for it under `protection.providers`. Only do that if you protect those areas another way, for example with `/dust protect`.
+- **Edited `zones.yml` by hand?** Run `/dust reload`. If the file has a mistake (including a zone listed twice, or an empty file), scans stop until it's fixed, so a typo never removes a zone's protection.
+- **Zones follow their world by name** if the world's id changed, for example after restoring it without `uid.dat`, and the report says so. A zone whose world isn't loaded protects nothing until that world is loaded again, and scan reports warn about it.
 - **Unreadable chunks are kept** unless you change `keep-unreadable-chunks`.
 
 ---

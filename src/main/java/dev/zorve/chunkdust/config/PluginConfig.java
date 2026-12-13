@@ -1,5 +1,7 @@
 package dev.zorve.chunkdust.config;
 
+import dev.zorve.chunkdust.protection.ProtectionSettings;
+import dev.zorve.chunkdust.protection.ProviderSpec;
 import dev.zorve.chunkdust.util.TimeParser;
 import java.time.DateTimeException;
 import java.time.ZoneId;
@@ -36,7 +38,7 @@ public final class PluginConfig {
 
     private final boolean blockEntitiesEnabled;
     private final Set<String> blockEntityIds;
-    private final boolean forceLoadedChunks;
+    private final ProtectionSettings protection;
 
     private final int reportsToKeep;
     private final int problemSamples;
@@ -66,7 +68,7 @@ public final class PluginConfig {
             ids.add(normalized.contains(":") ? normalized : "minecraft:" + normalized);
         }
         this.blockEntityIds = Set.copyOf(ids);
-        this.forceLoadedChunks = config.getBoolean("protection.force-loaded-chunks", true);
+        this.protection = readProtection(config);
 
         this.reportsToKeep = clamp(config.getInt("reports.keep", 10), 1, 1000, "reports.keep");
         this.problemSamples = clamp(config.getInt("reports.problem-samples", 25), 0, 10_000, "reports.problem-samples");
@@ -117,8 +119,9 @@ public final class PluginConfig {
         return blockEntityIds;
     }
 
-    public boolean forceLoadedChunks() {
-        return forceLoadedChunks;
+    /** Zones, claim plugins, force-loaded chunks and player points. */
+    public ProtectionSettings protection() {
+        return protection;
     }
 
     public int reportsToKeep() {
@@ -137,6 +140,41 @@ public final class PluginConfig {
 
     public ZoneId timezone() {
         return timezone;
+    }
+
+    private ProtectionSettings readProtection(FileConfiguration config) {
+        ProtectionSettings d = ProtectionSettings.DEFAULTS;
+        int defaultPadding = clamp(config.getInt("protection.default-padding", d.defaultPadding()), 0, 64,
+                "protection.default-padding");
+        Map<String, ProtectionSettings.Provider> providers = new HashMap<>();
+        ConfigurationSection section = config.getConfigurationSection("protection.providers");
+        if (section != null) {
+            for (String id : section.getKeys(false)) {
+                String path = "protection.providers." + id;
+                if (ProviderSpec.byId(id) == null) {
+                    warn.accept(path + ": unknown plugin. Known ones are "
+                            + String.join(", ", ProviderSpec.KNOWN.stream().map(ProviderSpec::id).toList()) + ".");
+                    continue;
+                }
+                ConfigurationSection s = section.getConfigurationSection(id);
+                if (s == null) {
+                    warn.accept(path + " needs enabled and padding, like:  " + id + ": { enabled: true, padding: 1 }."
+                            + " Using enabled: true, padding: " + defaultPadding + ".");
+                    continue;
+                }
+                int padding = s.contains("padding")
+                        ? clamp(s.getInt("padding", defaultPadding), 0, 64, path + ".padding")
+                        : defaultPadding;
+                providers.put(id, new ProtectionSettings.Provider(s.getBoolean("enabled", true), padding));
+            }
+        }
+        return new ProtectionSettings(defaultPadding, providers,
+                config.getBoolean("protection.abort-if-provider-fails", d.abortIfProviderFails()),
+                config.getBoolean("protection.force-loaded-chunks", d.forceLoadedChunks()),
+                config.getBoolean("protection.players.last-logout", d.playerLastLogout()),
+                config.getBoolean("protection.players.respawn-points", d.playerRespawnPoints()),
+                clamp(config.getInt("protection.players.radius", d.playerRadius()), 0, 32,
+                        "protection.players.radius"));
     }
 
     private WorldSettings readWorld(ConfigurationSection s, WorldSettings fallback, String path) {

@@ -2,6 +2,7 @@ package dev.zorve.chunkdust.report;
 
 import static dev.zorve.chunkdust.scan.ReportScanFixtures.chunk;
 
+import dev.zorve.chunkdust.protection.ProtectionSummary;
 import dev.zorve.chunkdust.scan.RegionResult;
 import dev.zorve.chunkdust.scan.ReportScanFixtures;
 import dev.zorve.chunkdust.scan.ScanResult;
@@ -49,7 +50,11 @@ final class ReportSamples {
         chunk(nether, rm10, 40, Verdict.KEEP_CLAIM, 50, "GriefDefender", 4096);
 
         return new ScanResult(id, "Console", STARTED, FINISHED, ScanResult.State.COMPLETED,
-                List.of(overworld, nether));
+                List.of(overworld, nether))
+                .withProtections(List.of(
+                        new ProtectionSummary("zones", "zone", 2, 0),
+                        new ProtectionSummary("griefdefender", "GriefDefender", 12, 1)),
+                        List.of("Towny: not readable yet"));
     }
 
     /** A result with one world and no chunks, for tests that only care about files. */

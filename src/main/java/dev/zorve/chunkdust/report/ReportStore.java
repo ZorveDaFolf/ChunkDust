@@ -8,21 +8,20 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import dev.zorve.chunkdust.config.WorldSettings;
+import dev.zorve.chunkdust.protection.ProtectionSummary;
 import dev.zorve.chunkdust.scan.ScanResult;
 import dev.zorve.chunkdust.scan.Verdict;
 import dev.zorve.chunkdust.scan.WorldScanResult;
 import dev.zorve.chunkdust.scan.WorldTarget;
+import dev.zorve.chunkdust.util.AtomicFiles;
 import dev.zorve.chunkdust.util.TimeParser;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -46,8 +45,11 @@ import java.util.stream.Stream;
  */
 public final class ReportStore {
 
-    /** Version of the summary JSON layout, stored as {@code "format"}. */
-    public static final int FORMAT = 1;
+    /**
+     * Version of the summary JSON layout, stored as {@code "format"}. Format 2 added {@code "protections"}
+     * and {@code "protectionWarnings"}; readers treat both as optional, so format 1 reports still load.
+     */
+    public static final int FORMAT = 2;
 
     /** Matches a whole report id. Group 1 is the timestamp, group 2 the optional counter. */
     public static final Pattern ID_PATTERN =
@@ -194,6 +196,18 @@ public final class ReportStore {
         totals.addProperty("bytesFreed", result.bytesFreed());
         json.add("totals", totals);
 
+        JsonArray protections = new JsonArray();
+        for (ProtectionSummary summary : result.protections()) {
+            JsonObject entry = new JsonObject();
+            entry.addProperty("id", summary.id());
+            entry.addProperty("name", summary.name());
+            entry.addProperty("areas", summary.areas());
+            entry.addProperty("padding", summary.padding());
+            protections.add(entry);
+        }
+        json.add("protections", protections);
+        json.add("protectionWarnings", stringArray(result.protectionWarnings()));
+
         JsonArray worlds = new JsonArray();
         for (WorldScanResult world : result.worlds()) {
             worlds.add(worldJson(world));
@@ -316,36 +330,9 @@ public final class ReportStore {
         }
     }
 
-    /** Writes text to a file. */
-    @FunctionalInterface
-    interface WriterAction {
-        void write(Writer out) throws IOException;
-    }
-
-    /**
-     * Writes a UTF-8 file through a temp file in the same folder, then moves it over the target
-     * (atomically where the file system allows it). The temp file is removed if anything fails.
-     */
-    static void writeAtomically(Path target, WriterAction action) throws IOException {
-        Path dir = target.toAbsolutePath().getParent();
-        Files.createDirectories(dir);
-        Path temp = Files.createTempFile(dir, "." + target.getFileName() + ".", ".tmp");
-        boolean moved = false;
-        try {
-            try (Writer out = Files.newBufferedWriter(temp, StandardCharsets.UTF_8)) {
-                action.write(out);
-            }
-            try {
-                Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-            } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            moved = true;
-        } finally {
-            if (!moved) {
-                Files.deleteIfExists(temp);
-            }
-        }
+    /** See {@link AtomicFiles#write}. */
+    static void writeAtomically(Path target, AtomicFiles.WriterAction action) throws IOException {
+        AtomicFiles.write(target, action);
     }
 
     private static JsonObject radiusJson(dev.zorve.chunkdust.config.RadiusSetting radius) {

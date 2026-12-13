@@ -51,7 +51,7 @@ class ReportStoreTest {
         JsonObject json = JsonParser.parseString(text).getAsJsonObject();
         assertEquals(written, json);
 
-        assertEquals(1, json.get("format").getAsInt());
+        assertEquals(2, json.get("format").getAsInt());
         assertEquals("scan", json.get("type").getAsString());
         assertEquals(ID, json.get("id").getAsString());
         assertEquals("COMPLETED", json.get("state").getAsString());
@@ -66,6 +66,15 @@ class ReportStoreTest {
         assertEquals(4, totals.get("kept").getAsLong());
         assertEquals(1, totals.get("unreadable").getAsLong());
         assertEquals(4096 + 8192, totals.get("bytesFreed").getAsLong());
+
+        JsonArray protections = json.getAsJsonArray("protections");
+        assertEquals(2, protections.size());
+        JsonObject gd = protections.get(1).getAsJsonObject();
+        assertEquals("griefdefender", gd.get("id").getAsString());
+        assertEquals("GriefDefender", gd.get("name").getAsString());
+        assertEquals(12, gd.get("areas").getAsInt());
+        assertEquals(1, gd.get("padding").getAsInt());
+        assertEquals("Towny: not readable yet", json.getAsJsonArray("protectionWarnings").get(0).getAsString());
 
         JsonArray worlds = json.getAsJsonArray("worlds");
         assertEquals(2, worlds.size());
@@ -114,6 +123,38 @@ class ReportStoreTest {
         assertEquals("1m", nether.getAsJsonObject("settings").get("threshold").getAsString());
         assertEquals(1, nether.getAsJsonObject("keptBySource").get("GriefDefender").getAsLong());
         assertEquals(0, nether.getAsJsonArray("errors").size());
+    }
+
+    @Test
+    void resultsWithoutProtectionsWriteEmptyLists() {
+        JsonObject json = ReportStore.toJson(ReportSamples.empty(ID, temp));
+        assertEquals(0, json.getAsJsonArray("protections").size());
+        assertEquals(0, json.getAsJsonArray("protectionWarnings").size());
+    }
+
+    @Test
+    void formatOneReportsStillLoad() throws IOException {
+        // A report saved before protection providers existed: no "protections", no "protectionWarnings".
+        String old = """
+                {
+                  "format": 1,
+                  "type": "scan",
+                  "id": "2026-01-02_03-04-05",
+                  "state": "COMPLETED",
+                  "startedBy": "Console",
+                  "durationMillis": 10,
+                  "totals": {"chunks": 1, "toDelete": 0, "kept": 1, "unreadable": 0, "bytesFreed": 0},
+                  "worlds": [{"name": "world", "chunks": 1, "counts": {"KEEP_SPAWN_RADIUS": 1},
+                              "keptBySource": {"spawn radius": 1}, "errors": []}]
+                }
+                """;
+        Files.createDirectories(reports());
+        Files.writeString(reports().resolve("2026-01-02_03-04-05.json"), old);
+        ReportStore store = new ReportStore(reports());
+        JsonObject loaded = store.load("2026-01-02_03-04-05").orElseThrow();
+        assertEquals(1, loaded.get("format").getAsInt());
+        assertFalse(loaded.has("protections"));
+        assertEquals(List.of("2026-01-02_03-04-05"), store.listIds());
     }
 
     @Test

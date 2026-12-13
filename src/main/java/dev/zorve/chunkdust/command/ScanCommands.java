@@ -102,7 +102,13 @@ final class ScanCommands {
                 plugin.tasks().forSender(sender, () -> msg().send(sender, "scan.already-running"));
                 return;
             }
-            future.thenAccept(result -> plugin.tasks().forSender(sender, () -> done.accept(result)));
+            future.whenComplete((result, error) -> plugin.tasks().forSender(sender, () -> {
+                if (error != null) {
+                    ProtectionCommands.sendFailure(plugin, sender, "scan", error);
+                } else {
+                    done.accept(result);
+                }
+            }));
         });
     }
 

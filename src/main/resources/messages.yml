@@ -5,7 +5,7 @@ prefix: "<gray>[<aqua>ChunkDust</aqua>]</gray>"
 
 general:
   no-permission: "<prefix> <red>You need <white><permission></white> for that."
-  reloaded: "<prefix> <green>Config and messages reloaded."
+  reloaded: "<prefix> <green>Config, messages and zones reloaded."
   reload-failed: "<prefix> <red>Reload failed: <white><error></white>. Check the console."
   config-warnings: "<prefix> <yellow>config.yml has <count> problem(s). Check the console."
   not-implemented: "<prefix> <yellow>That isn't available yet in this build."
@@ -25,7 +25,12 @@ help:
     report-export: "Save every chunk of the latest scan to a file"
     radius: "Smallest radius around spawn that holds the visited chunks"
     check: "Check the chunk you're standing in"
-    reload: "Reload the config and messages"
+    protect-here: "Protect the chunks around you (radius in chunks, default 2)"
+    protect-area: "Protect a rectangle (block coordinates)"
+    protect-remove: "Remove a protected zone"
+    protect-list: "List protected zones"
+    providers: "Show which claim plugins were found"
+    reload: "Reload the config, messages and zones"
 
 # Reasons a chunk is kept or deleted. Used in reports and /dust check.
 verdict:
@@ -51,6 +56,7 @@ scan:
   bossbar: "<aqua>ChunkDust</aqua> <gray>scanning region files <white><done></white>/<white><total></white>"
   cancelled: "<prefix> <yellow>The scan was stopped before it finished. The numbers below are incomplete."
   failed: "<prefix> <red>The scan failed. Check the console."
+  protection-failed: "<prefix> <red>Not every protected area could be loaded, so nothing was scanned:"
   stopped: "<prefix> <yellow>Stopping the scan..."
   not-running: "<prefix> <gray>No scan is running."
 
@@ -65,6 +71,9 @@ report:
   reason-entry: "<white><reason></white> <count>"
   problems: "<yellow>   ! <count> chunk(s) couldn't be read, for example: <white><sample></white>"
   error: "<red>   ! <error>"
+  protections: "<gray>Protections: <sources>"
+  protection-entry: "<white><name></white> <areas>"
+  protection-warning: "<yellow>! <white><problem></white>"
   footer: "<dark_gray>Full per-chunk list: /dust report export [json|csv]. Saved in plugins/ChunkDust/reports/<id>.json"
   state-completed: "<green>done</green>"
   state-cancelled: "<yellow>stopped early</yellow>"
@@ -89,5 +98,47 @@ check:
   keep: "<green>Would be kept:</green> <white><reason></white>"
   delete: "<red>Would be deleted:</red> <white><reason></white>"
   source: "<gray>Protected by: <white><source></white>"
+  source-detail: "<gray>Protected by: <white><source></white> <dark_gray>(<detail>)"
+  protection-warning: "<yellow>! <white><problem></white>"
+  failed: "<prefix> <red>Couldn't check this chunk. Check the console."
+  protection-failed: "<prefix> <red>Not every protected area could be loaded, so this chunk can't be checked:"
   world-disabled: "<yellow>! This world is turned off in config.yml, so nothing here gets deleted right now."
   block-entities-note: "<dark_gray>The block entity check only runs during scans."
+
+# Shared by scans and /dust check when protections can't be loaded.
+protection:
+  problem: "<red>  ! <white><problem></white>"
+  hint: "<gray>Nothing is deleted while this is broken. Fix the problem, or turn that integration off under <white>protection.providers</white> in config.yml (its areas won't be protected then)."
+
+protect:
+  invalid-name: "<prefix> <red>Zone names can only use letters, numbers, <white>-</white> and <white>_</white>, up to 32 characters."
+  exists: "<prefix> <red>There's already a zone called <white><name></white>."
+  not-found: "<prefix> <red>There's no zone called <white><name></white>."
+  console-world: "<prefix> <red>From the console, name a world: <white>/dust protect area <name> <x1> <z1> <x2> <z2> <world></white>"
+  added: "<prefix> <green>Protected zone <white><name></white> in <white><world></white>: chunks <white><x1></white>, <white><z1></white> to <white><x2></white>, <white><z2></white> (<white><chunks></white> chunks)."
+  removed: "<prefix> <green>Removed the protected zone <white><name></white>."
+  store-broken: "<prefix> <red>zones.yml couldn't be read (<white><error></white>). Fix it and run <white>/dust reload</white>. Zones can't be changed until then."
+  save-failed: "<prefix> <red>Couldn't save zones.yml: <white><error></white>. Nothing was changed."
+  list-empty: "<prefix> <gray>No protected zones yet. Add one with <white>/dust protect here <name></white>."
+  list-header: "<aqua><bold>Protected zones</bold></aqua> <gray>(<count>)"
+  list-entry: "<gray> <white><name></white> in <aqua><world></aqua>: chunks <white><x1></white>, <white><z1></white> to <white><x2></white>, <white><z2></white> <dark_gray>(<chunks> chunks, by <by>)"
+
+providers:
+  header: "<aqua><bold>Protections</bold></aqua>"
+  line: "<gray> <white><name></white>: <state> <details>"
+  state-active: "<green>active</green>"
+  state-disabled: "<yellow>turned off in config</yellow>"
+  state-not-installed: "<dark_gray>not installed</dark_gray>"
+  state-error: "<red>error</red>"
+  details-active: "<dark_gray>(<areas> areas, padding <padding>, v<version>)"
+  details-version: "<dark_gray>(v<version>)"
+  error: "<red>   ! <error>"
+  zones: "<gray> Protected zones: <white><count></white>"
+  zones-broken: "<gray> Protected zones: <red>zones.yml can't be read: <white><error></white>"
+  force-loaded: "<gray> Force-loaded chunks: <state>"
+  players: "<gray> Player points: logout <logout>, respawn <respawn>, radius <white><radius></white> chunks"
+  abort-on: "<dark_gray>If any of these fails to load, scans and trims stop."
+  abort-off: "<yellow>abort-if-provider-fails is off: if one of these fails to load, scans go on without it."
+  value-on: "<green>on</green>"
+  value-off: "<gray>off</gray>"
+  failed: "<prefix> <red>Couldn't check the claim plugins. Check the console."

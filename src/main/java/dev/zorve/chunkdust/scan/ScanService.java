@@ -2,13 +2,19 @@ package dev.zorve.chunkdust.scan;
 
 import dev.zorve.chunkdust.ChunkDustPlugin;
 import dev.zorve.chunkdust.config.PluginConfig;
+import dev.zorve.chunkdust.protection.ProtectionException;
+import dev.zorve.chunkdust.protection.ProtectionService;
 import dev.zorve.chunkdust.report.ReportStore;
 import dev.zorve.chunkdust.util.Tasks;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
@@ -24,6 +30,9 @@ public final class ScanService {
 
     private final ChunkDustPlugin plugin;
     private final ReportStore reports;
+    /** How long a scan waits for its protection snapshot before giving up. */
+    static final Duration PROTECTION_TIMEOUT = Duration.ofMinutes(10);
+
     private volatile Running running;
     private volatile ScanResult lastResult;
 
@@ -56,8 +65,10 @@ public final class ScanService {
 
     /**
      * Starts a scan. Must be called on the global region thread (the main thread on Paper), because it
-     * reads world-wide state like force-loaded chunks. The future completes on the global region thread,
-     * after the summary report has been saved.
+     * reads world-wide state like force-loaded chunks and claims. First a protection snapshot is taken; if
+     * that fails (a claim plugin couldn't be read and abort-if-provider-fails is on) the future completes
+     * with a {@link ProtectionException} and nothing is scanned. Otherwise the future completes on the
+     * global region thread, after the summary report has been saved.
      *
      * @throws IllegalStateException if a scan is already running
      */
@@ -77,10 +88,11 @@ public final class ScanService {
                 }
             }
         }
-        List<WorldTarget> targets = new ArrayList<>();
+        List<WorldTarget.Capture> captures = new ArrayList<>();
         for (World world : worlds) {
-            targets.add(WorldTarget.capture(world, config, thresholdOverride));
+            captures.add(WorldTarget.capture(world, config, thresholdOverride));
         }
+        Set<String> blockEntityIds = WorldTarget.keepBlockEntityIds(config);
 
         String id = reports.uniqueId(Instant.now(), config.timezone());
         String startedBy = starter instanceof Player p ? p.getName() : "Console";
@@ -121,40 +133,88 @@ public final class ScanService {
         int threads = config.scanThreads();
         int problemSamples = config.problemSamples();
         int keepReports = config.reportsToKeep();
-        Thread worker = new Thread(() -> {
-            ScanResult result;
+
+        CompletableFuture<ProtectionService.Result> protections;
+        try {
+            protections = plugin.protectionService().snapshot(worlds);
+        } catch (RuntimeException | LinkageError e) {
+            protections = CompletableFuture.failedFuture(e);
+        }
+        // A snapshot that never finishes (a claim plugin hanging, the async scheduler shutting down) must not
+        // leave the scan "running" forever.
+        protections.orTimeout(PROTECTION_TIMEOUT.toMinutes(), TimeUnit.MINUTES).whenComplete((snapshot, error) -> {
             try {
-                result = Scanner.run(id, startedBy, targets, threads, problemSamples, listener, cancelled);
-            } catch (RuntimeException | Error e) {
-                plugin.getLogger().log(Level.SEVERE, "Scan " + id + " failed", e);
-                result = new ScanResult(id, startedBy, Instant.now(), Instant.now(), ScanResult.State.FAILED, List.of());
-            }
-            if (result.state() != ScanResult.State.FAILED) {
-                try {
-                    reports.save(result, keepReports);
-                } catch (Exception e) {
-                    plugin.getLogger().log(Level.WARNING, "Couldn't save report " + id, e);
+                if (error != null) {
+                    Throwable cause = error instanceof CompletionException && error.getCause() != null
+                            ? error.getCause() : error;
+                    if (cause instanceof ProtectionException protection) {
+                        plugin.getLogger().severe("Scan " + id + " stopped before reading any region file: not every "
+                                + "protected area could be loaded (" + protection.getMessage() + ")");
+                    } else {
+                        plugin.getLogger().log(Level.SEVERE, "Scan " + id + " couldn't take a protection snapshot", cause);
+                    }
+                    finish(playerId, bar, () -> future.completeExceptionally(cause));
+                    return;
                 }
+                List<WorldTarget> targets = new ArrayList<>();
+                for (WorldTarget.Capture capture : captures) {
+                    targets.add(capture.withProtections(snapshot.snapshot(), blockEntityIds));
+                }
+                Thread worker = new Thread(() -> {
+                    ScanResult result;
+                    try {
+                        result = Scanner.run(id, startedBy, targets, threads, problemSamples, listener, cancelled)
+                                .withProtections(snapshot.snapshot().summaries(), snapshot.warnings());
+                    } catch (RuntimeException | Error e) {
+                        plugin.getLogger().log(Level.SEVERE, "Scan " + id + " failed", e);
+                        result = new ScanResult(id, startedBy, Instant.now(), Instant.now(), ScanResult.State.FAILED,
+                                List.of());
+                    }
+                    if (result.state() != ScanResult.State.FAILED) {
+                        try {
+                            reports.save(result, keepReports);
+                        } catch (Exception e) {
+                            plugin.getLogger().log(Level.WARNING, "Couldn't save report " + id, e);
+                        }
+                    }
+                    ScanResult finished = result;
+                    finish(playerId, bar, () -> {
+                        lastResult = finished.state() == ScanResult.State.FAILED ? lastResult : finished;
+                        future.complete(finished);
+                    });
+                }, "ChunkDust Scan " + id);
+                worker.setDaemon(true);
+                try {
+                    worker.start();
+                } catch (RuntimeException | Error e) {
+                    plugin.getLogger().log(Level.SEVERE, "Scan " + id + " couldn't start", e);
+                    finish(playerId, bar, () -> future.completeExceptionally(e));
+                }
+            } catch (Throwable e) {
+                plugin.getLogger().log(Level.SEVERE, "Scan " + id + " couldn't start", e);
+                finish(playerId, bar, () -> future.completeExceptionally(e));
             }
-            ScanResult finished = result;
+        });
+        return future;
+    }
+
+    /** On the global region: marks the scan as done, hides the boss bar and runs {@code then}. */
+    private void finish(UUID playerId, BossBar bar, Runnable then) {
+        try {
             plugin.tasks().global(() -> {
-                lastResult = finished.state() == ScanResult.State.FAILED ? lastResult : finished;
                 running = null;
                 Player player = playerId == null ? null : Bukkit.getPlayer(playerId);
                 if (player != null) {
                     plugin.tasks().forPlayer(player, () -> player.hideBossBar(bar));
                 }
-                future.complete(finished);
+                then.run();
             });
-        }, "ChunkDust Scan " + id);
-        worker.setDaemon(true);
-        try {
-            worker.start();
-        } catch (RuntimeException | Error e) {
+        } catch (RuntimeException e) {
+            // The scheduler refuses new tasks while the plugin is being disabled. Still clear the scan and
+            // complete its future, so nothing waits on it forever.
             running = null;
-            throw e;
+            then.run();
         }
-        return future;
     }
 
     /** Stops a running scan. Called when the plugin is disabled. */

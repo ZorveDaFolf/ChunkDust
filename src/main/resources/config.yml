@@ -41,13 +41,18 @@ worlds:
     enabled: false
 
 protection:
-  # Extra chunks kept around every protected area.
+  # Extra chunks kept around every claim, so builds that poke out of a claim survive.
+  # Each plugin under "providers" can set its own padding. Zones and player points don't use it.
   default-padding: 1
+  # Keep force-loaded chunks (/forceload).
   force-loaded-chunks: true
   players:
+    # Keep the chunks around where each player last logged out. For players who are
+    # online, that's where they stand right now.
     last-logout: true
+    # Keep the chunks around each player's respawn point (bed, respawn anchor, /spawnpoint).
     respawn-points: true
-    # Chunks kept around each of those points.
+    # Chunks kept around each of those points: 2 means a 5x5 square.
     radius: 2
   block-entities:
     # Keep chunks that contain one of these block entities. Off by default because
@@ -58,6 +63,13 @@ protection:
       - minecraft:barrel
       - minecraft:shulker_box
       - minecraft:sign
+  # Claim and region plugins. Installed ones are picked up on their own; check with /dust providers.
+  # Set enabled: false to ignore a plugin (its areas are NOT protected then, and scan reports
+  # warn about it while it's installed).
+  # A plugin that's installed but failed to start, or a plugins/<Plugin> folder left behind
+  # without the plugin, stops scans until it's fixed or set to enabled: false here.
+  # Lands, Towny, HuskClaims, Residence and PlotSquared can't be read yet. If one of them is
+  # installed, scans stop with an error until you set enabled: false for it here.
   providers:
     griefdefender:   { enabled: true, padding: 1 }
     griefprevention: { enabled: true, padding: 1 }
@@ -67,7 +79,9 @@ protection:
     huskclaims:      { enabled: true, padding: 1 }
     residence:       { enabled: true, padding: 1 }
     plotsquared:     { enabled: true, padding: 0 }
-  # If a claim plugin fails to give its claims, don't delete anything.
+  # If a claim plugin, zones.yml or the player data can't be read, or a zone's world isn't
+  # loaded, stop and delete nothing.
+  # Turning this off lets scans go on without whatever failed, so its areas aren't protected.
   abort-if-provider-fails: true
 
 scan:

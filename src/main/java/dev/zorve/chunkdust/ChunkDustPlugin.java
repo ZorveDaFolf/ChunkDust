@@ -3,6 +3,7 @@ package dev.zorve.chunkdust;
 import dev.zorve.chunkdust.command.DustCommand;
 import dev.zorve.chunkdust.config.PluginConfig;
 import dev.zorve.chunkdust.message.Messages;
+import dev.zorve.chunkdust.protection.ProtectionService;
 import dev.zorve.chunkdust.report.ReportStore;
 import dev.zorve.chunkdust.scan.ScanService;
 import dev.zorve.chunkdust.util.Tasks;
@@ -17,6 +18,7 @@ public final class ChunkDustPlugin extends JavaPlugin {
     private Messages messages;
     private PluginConfig pluginConfig;
     private ReportStore reportStore;
+    private ProtectionService protectionService;
     private ScanService scanService;
 
     @Override
@@ -40,6 +42,7 @@ public final class ChunkDustPlugin extends JavaPlugin {
         messages.load();
         loadPluginConfig();
         reportStore = new ReportStore(reportsFolder());
+        protectionService = new ProtectionService(this);
         scanService = new ScanService(this, reportStore);
 
         DustCommand command = new DustCommand(this);
@@ -56,14 +59,16 @@ public final class ChunkDustPlugin extends JavaPlugin {
     }
 
     /**
-     * Reloads config.yml and messages.yml.
+     * Reloads config.yml, messages.yml and zones.yml.
      *
      * @return how many config problems were found (each one is logged)
      */
     public int reloadAll() {
         reloadConfig();
         messages.load();
-        return loadPluginConfig();
+        int warnings = loadPluginConfig();
+        protectionService.reload();
+        return warnings;
     }
 
     private int loadPluginConfig() {
@@ -89,6 +94,10 @@ public final class ChunkDustPlugin extends JavaPlugin {
 
     public ReportStore reportStore() {
         return reportStore;
+    }
+
+    public ProtectionService protectionService() {
+        return protectionService;
     }
 
     public ScanService scanService() {

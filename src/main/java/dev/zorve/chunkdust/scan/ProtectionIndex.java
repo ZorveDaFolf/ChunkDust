@@ -6,12 +6,21 @@ package dev.zorve.chunkdust.scan;
  */
 public interface ProtectionIndex {
 
-    /** A protection that covers a chunk. {@code source} names it in reports, e.g. "GriefDefender". */
-    record Match(Verdict verdict, String source) {
+    /**
+     * A protection that covers a chunk.
+     *
+     * @param source names the protection in reports and counts, e.g. "GriefDefender" or "spawn radius"
+     * @param detail which area exactly, e.g. a claim owner or zone name; null if there's nothing to add
+     */
+    record Match(Verdict verdict, String source, String detail) {
         public Match {
             if (verdict.delete()) {
                 throw new IllegalArgumentException("A protection must keep the chunk: " + verdict);
             }
+        }
+
+        public Match(Verdict verdict, String source) {
+            this(verdict, source, null);
         }
     }
 
@@ -19,4 +28,23 @@ public interface ProtectionIndex {
     Match find(int chunkX, int chunkZ);
 
     ProtectionIndex NONE = (x, z) -> null;
+
+    /**
+     * Combines indexes. When several cover a chunk, the match whose verdict comes first in {@link Verdict}
+     * wins (zones before spawn radius before force-loaded before claims before player points), and on a tie
+     * the index listed first wins. That keeps the reported reason in the order the rules are documented.
+     */
+    static ProtectionIndex combine(ProtectionIndex... indexes) {
+        ProtectionIndex[] copy = indexes.clone();
+        return (x, z) -> {
+            Match best = null;
+            for (ProtectionIndex index : copy) {
+                Match match = index.find(x, z);
+                if (match != null && (best == null || match.verdict().ordinal() < best.verdict().ordinal())) {
+                    best = match;
+                }
+            }
+            return best;
+        };
+    }
 }

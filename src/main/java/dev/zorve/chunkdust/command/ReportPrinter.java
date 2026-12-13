@@ -43,6 +43,25 @@ final class ReportPrinter {
                     Placeholder.unparsed("freed", Format.bytes(number(totals, "bytesFreed"))));
         }
 
+        // Both are missing in reports from before protection providers existed.
+        JsonArray protections = array(report, "protections");
+        if (protections != null && !protections.isEmpty()) {
+            List<Component> parts = new ArrayList<>();
+            for (JsonElement element : protections) {
+                JsonObject entry = element.getAsJsonObject();
+                parts.add(msg.get("report.protection-entry",
+                        Placeholder.unparsed("name", string(entry, "name")),
+                        Placeholder.unparsed("areas", Format.number(number(entry, "areas")))));
+            }
+            msg.send(sender, "report.protections", Placeholder.component("sources", join(parts)));
+        }
+        JsonArray warnings = array(report, "protectionWarnings");
+        if (warnings != null) {
+            for (JsonElement warning : warnings) {
+                msg.send(sender, "report.protection-warning", Placeholder.unparsed("problem", warning.getAsString()));
+            }
+        }
+
         JsonArray worlds = report.getAsJsonArray("worlds");
         if (worlds != null) {
             for (JsonElement element : worlds) {
@@ -126,6 +145,11 @@ final class ReportPrinter {
 
     private static Component join(List<Component> parts) {
         return Component.join(JoinConfiguration.separator(Component.text(", ")), parts);
+    }
+
+    private static JsonArray array(JsonObject object, String key) {
+        JsonElement element = object.get(key);
+        return element != null && element.isJsonArray() ? element.getAsJsonArray() : null;
     }
 
     private static String string(JsonObject object, String key) {

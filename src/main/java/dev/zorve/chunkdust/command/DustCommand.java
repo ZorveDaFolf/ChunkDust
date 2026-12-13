@@ -1,6 +1,7 @@
 package dev.zorve.chunkdust.command;
 
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -16,6 +17,7 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -30,17 +32,26 @@ public final class DustCommand {
     public static final String PERM_RADIUS = "chunkdust.radius";
     public static final String PERM_CHECK = "chunkdust.check";
     public static final String PERM_RELOAD = "chunkdust.reload";
+    public static final String PERM_PROVIDERS = "chunkdust.providers";
+    public static final String PERM_PROTECT_LIST = "chunkdust.protect.list";
+    public static final String PERM_PROTECT_ADD = "chunkdust.protect.add";
+    public static final String PERM_PROTECT_REMOVE = "chunkdust.protect.remove";
+
+    /** Biggest radius for /dust protect here, in chunks. */
+    private static final int MAX_ZONE_RADIUS = 1024;
 
     private static final List<String> TIME_EXAMPLES = List.of("30s", "1m", "3m", "5m", "10m", "30m", "1h");
 
     private final ChunkDustPlugin plugin;
     private final ScanCommands scans;
     private final CheckCommand check;
+    private final ProtectionCommands protections;
 
     public DustCommand(ChunkDustPlugin plugin) {
         this.plugin = plugin;
         this.scans = new ScanCommands(plugin);
         this.check = new CheckCommand(plugin);
+        this.protections = new ProtectionCommands(plugin);
     }
 
     public void register(Commands registrar) {
@@ -61,6 +72,10 @@ public final class DustCommand {
                             }
                             return Command.SINGLE_SUCCESS;
                         }))
+                .then(protectNode())
+                .then(Commands.literal("providers")
+                        .requires(permission(PERM_PROVIDERS))
+                        .executes(run(protections::providers)))
                 .then(Commands.literal("reload")
                         .requires(permission(PERM_RELOAD))
                         .executes(run(this::reload)))
@@ -153,7 +168,109 @@ public final class DustCommand {
                                 })));
     }
 
+    // /dust protect here <name> [radiusChunks] | area <name> <x1> <z1> <x2> <z2> [world] | remove <name> | list
+    private ArgumentBuilder<CommandSourceStack, ?> protectNode() {
+        return Commands.literal("protect")
+                .requires(source -> source.getSender().hasPermission(PERM_PROTECT_LIST)
+                        || source.getSender().hasPermission(PERM_PROTECT_ADD)
+                        || source.getSender().hasPermission(PERM_PROTECT_REMOVE))
+                .then(Commands.literal("list")
+                        .requires(permission(PERM_PROTECT_LIST))
+                        .executes(run(protections::list)))
+                .then(Commands.literal("here")
+                        .requires(permission(PERM_PROTECT_ADD))
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    protectHere(ctx.getSource().getSender(), arg(ctx, "name"),
+                                            ProtectionCommands.DEFAULT_HERE_RADIUS);
+                                    return Command.SINGLE_SUCCESS;
+                                })
+                                .then(Commands.argument("radiusChunks", IntegerArgumentType.integer(0, MAX_ZONE_RADIUS))
+                                        .suggests(suggest(List.of("0", "1", "2", "4", "8", "16")))
+                                        .executes(ctx -> {
+                                            protectHere(ctx.getSource().getSender(), arg(ctx, "name"),
+                                                    IntegerArgumentType.getInteger(ctx, "radiusChunks"));
+                                            return Command.SINGLE_SUCCESS;
+                                        }))))
+                .then(Commands.literal("area")
+                        .requires(permission(PERM_PROTECT_ADD))
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .then(blockCoordinate("x1", true)
+                                        .then(blockCoordinate("z1", false)
+                                                .then(blockCoordinate("x2", true)
+                                                        .then(areaEnd()))))))
+                .then(Commands.literal("remove")
+                        .requires(permission(PERM_PROTECT_REMOVE))
+                        .then(Commands.argument("name", StringArgumentType.word())
+                                .suggests((ctx, builder) -> {
+                                    String typed = builder.getRemainingLowerCase();
+                                    for (String name : protections.zoneNames()) {
+                                        if (name.toLowerCase(Locale.ROOT).startsWith(typed)) {
+                                            builder.suggest(name);
+                                        }
+                                    }
+                                    return builder.buildFuture();
+                                })
+                                .executes(ctx -> {
+                                    protections.remove(ctx.getSource().getSender(), arg(ctx, "name"));
+                                    return Command.SINGLE_SUCCESS;
+                                })));
+    }
+
+    // <z2> [world], the end of /dust protect area
+    private ArgumentBuilder<CommandSourceStack, ?> areaEnd() {
+        return blockCoordinate("z2", false)
+                .executes(ctx -> protectArea(ctx, null))
+                .then(Commands.argument("world", StringArgumentType.word())
+                        .suggests(worlds(false))
+                        .executes(ctx -> protectArea(ctx, arg(ctx, "world"))));
+    }
+
+    private void protectHere(CommandSender sender, String name, int radius) {
+        if (sender instanceof Player player) {
+            protections.here(player, name, radius);
+        } else {
+            plugin.messages().send(sender, "general.players-only");
+        }
+    }
+
+    private int protectArea(CommandContext<CommandSourceStack> ctx, String world) {
+        protections.area(ctx.getSource().getSender(), arg(ctx, "name"),
+                IntegerArgumentType.getInteger(ctx, "x1"), IntegerArgumentType.getInteger(ctx, "z1"),
+                IntegerArgumentType.getInteger(ctx, "x2"), IntegerArgumentType.getInteger(ctx, "z2"), world);
+        return Command.SINGLE_SUCCESS;
+    }
+
+    /** An integer block coordinate that suggests the player's own X or Z. */
+    private static com.mojang.brigadier.builder.RequiredArgumentBuilder<CommandSourceStack, Integer> blockCoordinate(
+            String name, boolean xAxis) {
+        return Commands.argument(name, IntegerArgumentType.integer())
+                .suggests((ctx, builder) -> {
+                    if (ctx.getSource().getSender() instanceof Player player) {
+                        // Reading the player's position for a suggestion: a racy read at worst, no world access.
+                        Location location = player.getLocation();
+                        String own = String.valueOf(xAxis ? location.getBlockX() : location.getBlockZ());
+                        if (own.startsWith(builder.getRemaining())) {
+                            builder.suggest(own);
+                        }
+                    }
+                    return builder.buildFuture();
+                });
+    }
+
     // ---- helpers ----
+
+    private static SuggestionProvider<CommandSourceStack> suggest(List<String> values) {
+        return (ctx, builder) -> {
+            String typed = builder.getRemainingLowerCase();
+            for (String value : values) {
+                if (value.startsWith(typed)) {
+                    builder.suggest(value);
+                }
+            }
+            return builder.buildFuture();
+        };
+    }
 
     private static com.mojang.brigadier.Command<CommandSourceStack> run(Consumer<CommandSender> action) {
         return ctx -> {
@@ -235,6 +352,19 @@ public final class DustCommand {
         }
         if (sender.hasPermission(PERM_CHECK)) {
             helpLine(sender, "check", "check");
+        }
+        if (sender.hasPermission(PERM_PROTECT_ADD)) {
+            helpLine(sender, "protect here <name> [radiusChunks]", "protect-here");
+            helpLine(sender, "protect area <name> <x1> <z1> <x2> <z2> [world]", "protect-area");
+        }
+        if (sender.hasPermission(PERM_PROTECT_REMOVE)) {
+            helpLine(sender, "protect remove <name>", "protect-remove");
+        }
+        if (sender.hasPermission(PERM_PROTECT_LIST)) {
+            helpLine(sender, "protect list", "protect-list");
+        }
+        if (sender.hasPermission(PERM_PROVIDERS)) {
+            helpLine(sender, "providers", "providers");
         }
         if (sender.hasPermission(PERM_RELOAD)) {
             helpLine(sender, "reload", "reload");
