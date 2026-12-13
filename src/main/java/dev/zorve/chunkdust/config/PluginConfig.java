@@ -40,6 +40,9 @@ public final class PluginConfig {
     private final Set<String> blockEntityIds;
     private final ProtectionSettings protection;
 
+    private final boolean restartAfterQueue;
+    private final String restartMethod;
+
     private final int reportsToKeep;
     private final int problemSamples;
     private final String defaultExportFormat;
@@ -70,6 +73,8 @@ public final class PluginConfig {
         this.blockEntityIds = Set.copyOf(ids);
         this.protection = readProtection(config);
 
+        this.restartAfterQueue = config.getBoolean("execution.restart-after-queue", false);
+        this.restartMethod = restartMethod(config.getString("execution.restart-method", "spigot"));
         this.reportsToKeep = clamp(config.getInt("reports.keep", 10), 1, 1000, "reports.keep");
         this.problemSamples = clamp(config.getInt("reports.problem-samples", 25), 0, 10_000, "reports.problem-samples");
         this.defaultExportFormat = exportFormat(config.getString("reports.default-export-format", "json"));
@@ -122,6 +127,26 @@ public final class PluginConfig {
     /** Zones, claim plugins, force-loaded chunks and player points. */
     public ProtectionSettings protection() {
         return protection;
+    }
+
+    /** Restart the server right after a trim is confirmed. */
+    public boolean restartAfterQueue() {
+        return restartAfterQueue;
+    }
+
+    /** "spigot" (the restart script from spigot.yml) or "shutdown". */
+    public String restartMethod() {
+        return restartMethod;
+    }
+
+    private String restartMethod(String raw) {
+        String value = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        if (value.equals("spigot") || value.equals("shutdown")) {
+            return value;
+        }
+        warn.accept("execution.restart-method must be \"spigot\" or \"shutdown\", not \"" + raw
+                + "\". Using \"spigot\".");
+        return "spigot";
     }
 
     public int reportsToKeep() {

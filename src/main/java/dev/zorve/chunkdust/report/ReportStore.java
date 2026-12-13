@@ -122,8 +122,22 @@ public final class ReportStore {
      * @throws IllegalArgumentException if the result's id isn't a valid report id
      */
     public JsonObject save(ScanResult result, int keep) throws IOException {
+        return save(result, keep, null);
+    }
+
+    /**
+     * Same as {@link #save(ScanResult, int)} for the report of a trim that ran at startup: the type is
+     * {@code "trim"} and {@code trim} (what was actually deleted) is stored under that key.
+     *
+     * @param trim null for a plain scan report
+     */
+    public JsonObject save(ScanResult result, int keep, JsonObject trim) throws IOException {
         requireValidId(result.id());
         JsonObject json = toJson(result);
+        if (trim != null) {
+            json.addProperty("type", "trim");
+            json.add("trim", trim);
+        }
         Files.createDirectories(reportsDir);
         writeAtomically(summaryFile(result.id()), out -> GSON.toJson(json, out));
         prune(Math.max(1, keep));

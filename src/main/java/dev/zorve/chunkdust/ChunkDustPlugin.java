@@ -6,9 +6,14 @@ import dev.zorve.chunkdust.message.Messages;
 import dev.zorve.chunkdust.protection.ProtectionService;
 import dev.zorve.chunkdust.report.ReportStore;
 import dev.zorve.chunkdust.scan.ScanService;
+import dev.zorve.chunkdust.trim.StartupRunNotice;
+import dev.zorve.chunkdust.trim.TrimJobStore;
+import dev.zorve.chunkdust.trim.TrimService;
+import dev.zorve.chunkdust.trim.TrimStartup;
 import dev.zorve.chunkdust.util.Tasks;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.nio.file.Path;
+import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -20,18 +25,18 @@ public final class ChunkDustPlugin extends JavaPlugin {
     private ReportStore reportStore;
     private ProtectionService protectionService;
     private ScanService scanService;
+    private TrimService trimService;
+    private TrimStartup.Run startupRun;
 
     @Override
     public void onLoad() {
-        // Pending jobs will run here (phase 3), before any world is loaded.
-        // Only file paths may be used here, never world APIs. Reading the world list size is
-        // only a sanity check that the startup order is what we rely on.
-        int loadedWorlds = Bukkit.getWorlds().size();
-        if (loadedWorlds > 0) {
-            getLogger().warning("onLoad ran with " + loadedWorlds
-                    + " world(s) already loaded. Startup trims will refuse to run on this server.");
-        } else {
-            getLogger().info("onLoad: no worlds loaded yet, startup order looks right.");
+        // A queued trim runs here, before any world is loaded. Only file paths may be used, never world
+        // APIs; the world count is only checked to make sure the startup order is what this relies on.
+        try {
+            startupRun = TrimStartup.run(new TrimJobStore(getDataFolder().toPath()), new ReportStore(reportsFolder()),
+                    Bukkit.getWorlds().size(), getLogger());
+        } catch (RuntimeException | Error e) {
+            getLogger().log(Level.SEVERE, "The queued trim couldn't be started. Nothing was deleted.", e);
         }
     }
 
@@ -44,8 +49,13 @@ public final class ChunkDustPlugin extends JavaPlugin {
         reportStore = new ReportStore(reportsFolder());
         protectionService = new ProtectionService(this);
         scanService = new ScanService(this, reportStore);
+        trimService = new TrimService(this, new TrimJobStore(getDataFolder().toPath()), startupRun);
 
         DustCommand command = new DustCommand(this);
+        if (startupRun != null) {
+            command.sendStartupRun(getServer().getConsoleSender(), startupRun);
+            getServer().getPluginManager().registerEvents(new StartupRunNotice(this, command::sendStartupRun, startupRun), this);
+        }
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
                 event -> command.register(event.registrar()));
     }
@@ -55,7 +65,9 @@ public final class ChunkDustPlugin extends JavaPlugin {
         if (scanService != null) {
             scanService.shutdown();
         }
-        // Phase 3: refresh the protection snapshot of a pending job here.
+        if (trimService != null) {
+            trimService.onShutdown();
+        }
     }
 
     /**
@@ -102,6 +114,10 @@ public final class ChunkDustPlugin extends JavaPlugin {
 
     public ScanService scanService() {
         return scanService;
+    }
+
+    public TrimService trimService() {
+        return trimService;
     }
 
     public Path reportsFolder() {

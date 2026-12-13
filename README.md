@@ -26,7 +26,7 @@ ChunkDust reads each chunk's `InhabitedTime` (how long players have been near it
 ## How it works
 
 1. **Scan.** `/dust scan` reads the region files without changing anything and tells you how many chunks would go.
-2. **Queue.** `/dust run` takes a snapshot of every claim and protected area, shows a summary and asks you to confirm.
+2. **Queue.** `/dust run` scans again, takes a snapshot of every claim and protected area, shows how many chunks would go and gives you a code for `/dust confirm`. When the server stops, the protected areas are read once more and anything new is added, so claims made and logouts after you queued are safe too.
 3. **Restart.** On the next startup, before any world loads, ChunkDust checks every chunk again and removes the unused ones.
 
 Trims run at startup because the server keeps region files open while worlds are loaded. Editing them live is how worlds get corrupted.
@@ -195,6 +195,9 @@ Trims from the menu need a shift-click to confirm.
 - **Edited `zones.yml` by hand?** Run `/dust reload`. If the file has a mistake (including a zone listed twice, or an empty file), scans stop until it's fixed, so a typo never removes a zone's protection.
 - **Zones follow their world by name** if the world's id changed, for example after restoring it without `uid.dat`, and the report says so. A zone whose world isn't loaded protects nothing until that world is loaded again, and scan reports warn about it.
 - **Unreadable chunks are kept** unless you change `keep-unreadable-chunks`.
+- **A queued trim that can't run stays queued.** If a world folder moved, a region folder holds files in another format, or the protection snapshot is missing, nothing is deleted and the console says why. `/dust status` shows it too. Fix it or run `/dust cancel`.
+- **Crash or restart in the middle of a trim?** Every region is written to a journal before its files are touched. The next start finishes the regions that were cut off, then carries on. If a region couldn't be finished and players were in the world before the next start, chunks saved in the meantime are kept. If you cancel a trim that already started, the next start only finishes the regions it began, so their region, entity and POI files stay in sync.
+- **A region ChunkDust can't rewrite safely is left alone**, for example one with a damaged header. The trim report lists it.
 
 ---
 

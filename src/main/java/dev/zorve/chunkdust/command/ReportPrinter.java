@@ -27,7 +27,9 @@ final class ReportPrinter {
     void print(CommandSender sender, JsonObject report) {
         String id = string(report, "id");
         String state = string(report, "state");
-        msg.send(sender, "report.header",
+        JsonObject trim = report.has("trim") && report.get("trim").isJsonObject()
+                ? report.getAsJsonObject("trim") : null;
+        msg.send(sender, trim != null ? "report.header-trim" : "report.header",
                 Placeholder.unparsed("id", id),
                 Placeholder.component("state", msg.get("report.state-" + state.toLowerCase(java.util.Locale.ROOT))),
                 Placeholder.unparsed("by", string(report, "startedBy")),
@@ -41,6 +43,19 @@ final class ReportPrinter {
                     Placeholder.unparsed("kept", Format.number(number(totals, "kept"))),
                     Placeholder.unparsed("unreadable", Format.number(number(totals, "unreadable"))),
                     Placeholder.unparsed("freed", Format.bytes(number(totals, "bytesFreed"))));
+        }
+
+        if (trim != null) {
+            msg.send(sender, "report.trim-result",
+                    Placeholder.unparsed("chunks", Format.number(number(trim, "chunksDeleted"))),
+                    Placeholder.unparsed("freed", Format.bytes(number(trim, "bytesFreed"))),
+                    Placeholder.unparsed("regions", Format.number(number(trim, "regions"))));
+            JsonArray trimErrors = array(trim, "errors");
+            if (trimErrors != null) {
+                for (JsonElement error : trimErrors) {
+                    msg.send(sender, "report.error", Placeholder.unparsed("error", error.getAsString()));
+                }
+            }
         }
 
         // Both are missing in reports from before protection providers existed.

@@ -4,6 +4,7 @@ import dev.zorve.chunkdust.ChunkDustPlugin;
 import dev.zorve.chunkdust.config.PluginConfig;
 import dev.zorve.chunkdust.protection.ProtectionException;
 import dev.zorve.chunkdust.protection.ProtectionService;
+import dev.zorve.chunkdust.protection.ProtectionSnapshot;
 import dev.zorve.chunkdust.report.ReportStore;
 import dev.zorve.chunkdust.util.Tasks;
 import java.time.Duration;
@@ -35,6 +36,11 @@ public final class ScanService {
 
     private volatile Running running;
     private volatile ScanResult lastResult;
+    private volatile LastSnapshot lastSnapshot;
+
+    /** The protection snapshot a scan used, kept so a trim can be queued with exactly those areas. */
+    private record LastSnapshot(String scanId, ProtectionSnapshot snapshot) {
+    }
 
     private record Running(String id, AtomicBoolean cancelled, CompletableFuture<ScanResult> future) {
     }
@@ -51,6 +57,12 @@ public final class ScanService {
     /** The most recent scan of this server session, with per-chunk details, or null. */
     public ScanResult lastResult() {
         return lastResult;
+    }
+
+    /** The protection snapshot of a finished scan of this server session, or null if it's not kept anymore. */
+    public ProtectionSnapshot snapshotOf(String scanId) {
+        LastSnapshot last = lastSnapshot;
+        return last != null && last.scanId().equals(scanId) ? last.snapshot() : null;
     }
 
     /** Asks a running scan to stop. Returns false if nothing was running. */
@@ -179,7 +191,10 @@ public final class ScanService {
                     }
                     ScanResult finished = result;
                     finish(playerId, bar, () -> {
-                        lastResult = finished.state() == ScanResult.State.FAILED ? lastResult : finished;
+                        if (finished.state() != ScanResult.State.FAILED) {
+                            lastResult = finished;
+                            lastSnapshot = new LastSnapshot(id, snapshot.snapshot());
+                        }
                         future.complete(finished);
                     });
                 }, "ChunkDust Scan " + id);

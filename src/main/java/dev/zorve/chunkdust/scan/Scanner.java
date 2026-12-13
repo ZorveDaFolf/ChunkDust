@@ -101,8 +101,11 @@ public final class Scanner {
         return new ScanResult(id, startedBy, started, Instant.now(), state, results);
     }
 
-    /** Scans one region file into the world's result. Never throws. */
-    static void scanRegion(Path file, WorldScanResult world) {
+    /**
+     * Scans one region file into the world's result and returns its per-chunk verdicts. Never throws: if the
+     * region can't be read, {@link RegionResult#problem()} says why and the world result has an error.
+     */
+    public static RegionResult scanRegion(Path file, WorldScanResult world) {
         RegionPos pos = RegionPos.parseFileName(file.getFileName().toString()).orElseThrow();
         RegionResult region = new RegionResult(pos);
         ChunkRules rules = world.target().rules();
@@ -140,6 +143,7 @@ public final class Scanner {
             world.error(file.getFileName() + ": couldn't be read (" + e.getMessage() + "). This region won't be touched.");
         }
         world.addRegion(region);
+        return region;
     }
 
     private static long sizeOrZero(Path file) {

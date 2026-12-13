@@ -2,6 +2,7 @@ package dev.zorve.chunkdust.protection;
 
 import dev.zorve.chunkdust.ChunkDustPlugin;
 import dev.zorve.chunkdust.scan.Verdict;
+import dev.zorve.chunkdust.util.Tasks;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -217,6 +218,64 @@ public final class ProtectionService {
             future.completeExceptionally(e);
         }
         return future;
+    }
+
+    /**
+     * What can still be read while the server stops, for the snapshot of a queued trim: zones, claims,
+     * player points (online players are about to log out where they stand) and, except on Folia,
+     * force-loaded chunks. Synchronous, because the schedulers are shutting down. Sources that fail are
+     * left out and logged; the caller merges the result into the snapshot taken when the trim was queued,
+     * so a failure here only means nothing is added.
+     *
+     * @param worlds the worlds of the trim that are still loaded
+     */
+    public ProtectionSnapshot shutdownSnapshot(List<World> worlds) {
+        ProtectionSettings settings = plugin.pluginConfig().protection();
+        Instant now = Instant.now();
+        Set<UUID> worldIds = new HashSet<>();
+        for (World world : worlds) {
+            worldIds.add(world.getUID());
+        }
+        List<SourceSnapshot> sources = new ArrayList<>();
+        try {
+            ZoneStore.ZoneSnapshot zoneSnapshot = zones.snapshot(WorldRef.of(Bukkit.getWorlds()));
+            if (zoneSnapshot.problems().isEmpty()) {
+                sources.add(zoneSnapshot.source());
+            }
+        } catch (RuntimeException | LinkageError e) {
+            plugin.getLogger().log(Level.WARNING, "Couldn't read the zones while stopping", e);
+        }
+        if (settings.forceLoadedChunks() && !Tasks.isFolia()) {
+            try {
+                sources.add(forceLoaded(worlds));
+            } catch (RuntimeException | LinkageError e) {
+                plugin.getLogger().log(Level.WARNING, "Couldn't read force-loaded chunks while stopping", e);
+            }
+        }
+        try {
+            ProtectionRegistry.ClaimSnapshot claims = registry.snapshot(worlds, settings, now, false);
+            sources.addAll(claims.sources());
+            for (ProtectionRegistry.Failure failure : claims.failures()) {
+                plugin.getLogger().warning("While stopping: " + failure.describe()
+                        + ". The claims from when the trim was queued are still used.");
+            }
+        } catch (RuntimeException | LinkageError e) {
+            plugin.getLogger().log(Level.WARNING, "Couldn't read claims while stopping", e);
+        }
+        if (settings.playerPoints()) {
+            try {
+                PlayerPoints.Online online = PlayerPoints.captureOnline(settings);
+                List<PlayerPoints.Point> offline = PlayerPoints.readOffline(settings, online.playerIds());
+                List<ChunkRect> areas = new ArrayList<>(
+                        PlayerPoints.select(online.points(), worldIds, Set.of()).areas());
+                areas.addAll(PlayerPoints.select(offline, worldIds, online.playerIds()).areas());
+                sources.add(new SourceSnapshot(SourceSnapshot.PLAYERS, "player points", Verdict.KEEP_PLAYER_POINT,
+                        0, false, areas));
+            } catch (RuntimeException | LinkageError e) {
+                plugin.getLogger().log(Level.WARNING, "Couldn't read player positions while stopping", e);
+            }
+        }
+        return new ProtectionSnapshot(now, sources);
     }
 
     /** The warning for points whose world isn't loaded, or null if there are none. */

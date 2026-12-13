@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import dev.zorve.chunkdust.ChunkDustPlugin;
 import dev.zorve.chunkdust.message.Messages;
+import dev.zorve.chunkdust.trim.TrimStartup;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.io.IOException;
@@ -36,6 +37,10 @@ public final class DustCommand {
     public static final String PERM_PROTECT_LIST = "chunkdust.protect.list";
     public static final String PERM_PROTECT_ADD = "chunkdust.protect.add";
     public static final String PERM_PROTECT_REMOVE = "chunkdust.protect.remove";
+    public static final String PERM_RUN = "chunkdust.run";
+    public static final String PERM_CANCEL = "chunkdust.cancel";
+    public static final String PERM_STATUS = "chunkdust.status";
+    public static final String PERM_NOTIFY = "chunkdust.notify";
 
     /** Biggest radius for /dust protect here, in chunks. */
     private static final int MAX_ZONE_RADIUS = 1024;
@@ -46,10 +51,12 @@ public final class DustCommand {
     private final ScanCommands scans;
     private final CheckCommand check;
     private final ProtectionCommands protections;
+    private final TrimCommands trims;
 
     public DustCommand(ChunkDustPlugin plugin) {
         this.plugin = plugin;
         this.scans = new ScanCommands(plugin);
+        this.trims = new TrimCommands(plugin, scans);
         this.check = new CheckCommand(plugin);
         this.protections = new ProtectionCommands(plugin);
     }
@@ -59,6 +66,20 @@ public final class DustCommand {
                 .executes(run(this::sendHelp)) // Phase 4: players get the menu here.
                 .then(Commands.literal("help").executes(run(this::sendHelp)))
                 .then(scanNode())
+                .then(runNode())
+                .then(Commands.literal("confirm")
+                        .requires(permission(PERM_RUN))
+                        .then(Commands.argument("code", StringArgumentType.word())
+                                .executes(ctx -> {
+                                    trims.confirm(ctx.getSource().getSender(), arg(ctx, "code"));
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("cancel")
+                        .requires(permission(PERM_CANCEL))
+                        .executes(run(trims::cancel)))
+                .then(Commands.literal("status")
+                        .requires(permission(PERM_STATUS))
+                        .executes(run(trims::status)))
                 .then(reportNode())
                 .then(radiusNode())
                 .then(Commands.literal("check")
@@ -100,6 +121,37 @@ public final class DustCommand {
                             return Command.SINGLE_SUCCESS;
                         })
                         .then(thresholdFlag("world")));
+    }
+
+    // /dust run [world|all] [--threshold <time>]
+    private ArgumentBuilder<CommandSourceStack, ?> runNode() {
+        return Commands.literal("run")
+                .requires(permission(PERM_RUN))
+                .executes(run(s -> trims.run(s, null, null)))
+                .then(runThresholdFlag(null))
+                .then(Commands.argument("world", StringArgumentType.word())
+                        .suggests(worlds(true))
+                        .executes(ctx -> {
+                            trims.run(ctx.getSource().getSender(), arg(ctx, "world"), null);
+                            return Command.SINGLE_SUCCESS;
+                        })
+                        .then(runThresholdFlag("world")));
+    }
+
+    private ArgumentBuilder<CommandSourceStack, ?> runThresholdFlag(String worldArg) {
+        return Commands.literal("--threshold")
+                .then(Commands.argument("time", StringArgumentType.word())
+                        .suggests(times())
+                        .executes(ctx -> {
+                            String world = worldArg == null ? null : arg(ctx, worldArg);
+                            trims.run(ctx.getSource().getSender(), world, arg(ctx, "time"));
+                            return Command.SINGLE_SUCCESS;
+                        }));
+    }
+
+    /** Tells a player or the console what the trim at this start did (used when admins join). */
+    public void sendStartupRun(CommandSender sender, TrimStartup.Run run) {
+        trims.sendStartupRun(sender, run);
     }
 
     private ArgumentBuilder<CommandSourceStack, ?> thresholdFlag(String worldArg) {
@@ -340,6 +392,16 @@ public final class DustCommand {
         }
         if (sender.hasPermission(PERM_SCAN_STOP)) {
             helpLine(sender, "scan stop", "scan-stop");
+        }
+        if (sender.hasPermission(PERM_RUN)) {
+            helpLine(sender, "run [world|all] [--threshold 5m]", "run");
+            helpLine(sender, "confirm <code>", "confirm");
+        }
+        if (sender.hasPermission(PERM_CANCEL)) {
+            helpLine(sender, "cancel", "cancel");
+        }
+        if (sender.hasPermission(PERM_STATUS)) {
+            helpLine(sender, "status", "status");
         }
         if (sender.hasPermission(PERM_REPORT)) {
             helpLine(sender, "report [id]", "report");

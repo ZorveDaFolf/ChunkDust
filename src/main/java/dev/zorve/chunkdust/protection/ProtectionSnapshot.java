@@ -16,6 +16,8 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -49,6 +51,33 @@ public record ProtectionSnapshot(Instant takenAt, List<SourceSnapshot> sources) 
             }
         }
         return null;
+    }
+
+    /**
+     * Everything in this snapshot plus everything in {@code newer}. Sources with the same id are merged
+     * (all areas of both, the larger padding), so an area that was protected in either snapshot stays
+     * protected. Used when the server stops: claims made and logouts that happened after a trim was queued
+     * are added, and nothing that was protected at queue time is dropped.
+     */
+    public ProtectionSnapshot union(ProtectionSnapshot newer) {
+        Map<String, SourceSnapshot> merged = new LinkedHashMap<>();
+        for (SourceSnapshot source : sources) {
+            merged.put(source.id(), source);
+        }
+        for (SourceSnapshot source : newer.sources()) {
+            SourceSnapshot old = merged.get(source.id());
+            if (old == null) {
+                merged.put(source.id(), source);
+                continue;
+            }
+            LinkedHashSet<ChunkRect> areas = new LinkedHashSet<>(old.areas());
+            areas.addAll(source.areas());
+            merged.put(source.id(), new SourceSnapshot(old.id(), old.name(), old.verdict(),
+                    Math.max(old.padding(), source.padding()), old.perArea() || source.perArea(),
+                    new ArrayList<>(areas)));
+        }
+        Instant latest = newer.takenAt().isAfter(takenAt) ? newer.takenAt() : takenAt;
+        return new ProtectionSnapshot(latest, new ArrayList<>(merged.values()));
     }
 
     /** One line per source for reports: id, name, area count and padding. */

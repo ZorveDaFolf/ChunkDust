@@ -45,6 +45,11 @@ public final class Tasks {
         Bukkit.getGlobalRegionScheduler().execute(plugin, task);
     }
 
+    /** Runs on the global region after a delay. */
+    public void globalLater(Runnable task, long ticks) {
+        Bukkit.getGlobalRegionScheduler().runDelayed(plugin, scheduled -> task.run(), Math.max(1L, ticks));
+    }
+
     /** Runs off the server threads. */
     public void async(Runnable task) {
         Bukkit.getAsyncScheduler().runNow(plugin, scheduled -> task.run());

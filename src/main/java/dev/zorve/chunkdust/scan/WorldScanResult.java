@@ -47,7 +47,7 @@ public final class WorldScanResult {
         return target.settings();
     }
 
-    synchronized void regionFiles(int files, long bytes) {
+    public synchronized void regionFiles(int files, long bytes) {
         this.regionFiles = files;
         this.regionBytes = bytes;
     }
@@ -68,7 +68,7 @@ public final class WorldScanResult {
         }
     }
 
-    synchronized void error(String description) {
+    public synchronized void error(String description) {
         errors.add(description);
     }
 

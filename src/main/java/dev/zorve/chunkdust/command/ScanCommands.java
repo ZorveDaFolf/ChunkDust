@@ -46,6 +46,15 @@ final class ScanCommands {
     // ---- scan ----
 
     void scan(CommandSender sender, String target, String thresholdText) {
+        scan(sender, target, thresholdText, null);
+    }
+
+    /**
+     * Starts a scan and shows its report when it's done.
+     *
+     * @param after runs on the sender's thread after the report was shown (for /dust run), or null
+     */
+    void scan(CommandSender sender, String target, String thresholdText, Consumer<ScanResult> after) {
         ScanService scans = plugin.scanService();
         if (scans.isRunning()) {
             msg().send(sender, "scan.already-running");
@@ -88,7 +97,12 @@ final class ScanCommands {
                 Placeholder.unparsed("worlds", names),
                 Placeholder.unparsed("threshold", thresholdLabel));
         announceClaimPlugins(sender, config);
-        startScan(sender, worlds, threshold, result -> announce(sender, result));
+        startScan(sender, worlds, threshold, result -> {
+            announce(sender, result);
+            if (after != null && result.state() != ScanResult.State.FAILED) {
+                after.accept(result);
+            }
+        });
     }
 
     /** Says which claim plugins the scan will use, and which ones only left files behind. */

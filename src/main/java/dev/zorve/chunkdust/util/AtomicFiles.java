@@ -61,7 +61,7 @@ public final class AtomicFiles {
      * Makes the rename itself durable. Works on Linux and macOS; Windows can't open a folder as a
      * channel, and NTFS journals the rename anyway, so a failure here is ignored.
      */
-    static void syncDirectory(Path dir) {
+    public static void syncDirectory(Path dir) {
         try (FileChannel channel = FileChannel.open(dir, StandardOpenOption.READ)) {
             channel.force(true);
         } catch (IOException | RuntimeException e) {
