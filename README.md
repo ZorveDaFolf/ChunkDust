@@ -187,3 +187,9 @@ On Windows use `gradlew.bat build`. The jar ends up in `build/libs/`.
 ## Help and bug reports
 
 Join the [Discord server](https://discord.gg/EDAdhD2W7Y) for help or to report a bug. Mention your server software and version, the ChunkDust version, your claim plugins and the relevant part of the console log. If a trim went wrong, include the report from `plugins/ChunkDust/reports/`.
+
+---
+
+## License
+
+ChunkDust is released under the [MIT License](LICENSE).
