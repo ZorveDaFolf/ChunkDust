@@ -24,6 +24,10 @@ import org.bukkit.entity.Player;
 public final class DustCommand {
 
     public static final String PERM_SCAN = "chunkdust.scan";
+    public static final String PERM_SCAN_STOP = "chunkdust.scan.stop";
+    public static final String PERM_REPORT = "chunkdust.report";
+    public static final String PERM_REPORT_EXPORT = "chunkdust.report.export";
+    public static final String PERM_RADIUS = "chunkdust.radius";
     public static final String PERM_CHECK = "chunkdust.check";
     public static final String PERM_RELOAD = "chunkdust.reload";
 
@@ -70,7 +74,9 @@ public final class DustCommand {
         return Commands.literal("scan")
                 .requires(permission(PERM_SCAN))
                 .executes(run(s -> scans.scan(s, null, null)))
-                .then(Commands.literal("stop").executes(run(scans::stopScan)))
+                .then(Commands.literal("stop")
+                        .requires(permission(PERM_SCAN_STOP))
+                        .executes(run(scans::stopScan)))
                 .then(thresholdFlag(null))
                 .then(Commands.argument("world", StringArgumentType.word())
                         .suggests(worlds(true))
@@ -95,9 +101,11 @@ public final class DustCommand {
     // /dust report [id] | /dust report export [id] [json|csv]
     private ArgumentBuilder<CommandSourceStack, ?> reportNode() {
         return Commands.literal("report")
-                .requires(permission(PERM_SCAN))
+                .requires(source -> source.getSender().hasPermission(PERM_REPORT)
+                        || source.getSender().hasPermission(PERM_REPORT_EXPORT))
                 .executes(run(s -> scans.report(s, null)))
                 .then(Commands.literal("export")
+                        .requires(permission(PERM_REPORT_EXPORT))
                         .executes(run(s -> scans.export(s, null, null)))
                         .then(formatLiteral("json", null))
                         .then(formatLiteral("csv", null))
@@ -110,6 +118,7 @@ public final class DustCommand {
                                 .then(formatLiteral("json", "id"))
                                 .then(formatLiteral("csv", "id"))))
                 .then(Commands.argument("id", StringArgumentType.word())
+                        .requires(permission(PERM_REPORT))
                         .suggests(reportIds())
                         .executes(ctx -> {
                             scans.report(ctx.getSource().getSender(), arg(ctx, "id"));
@@ -128,7 +137,7 @@ public final class DustCommand {
     // /dust radius [world] [minTime]
     private ArgumentBuilder<CommandSourceStack, ?> radiusNode() {
         return Commands.literal("radius")
-                .requires(permission(PERM_SCAN))
+                .requires(permission(PERM_RADIUS))
                 .executes(run(s -> scans.radius(s, null, null)))
                 .then(Commands.argument("world", StringArgumentType.word())
                         .suggests(worlds(false))
@@ -211,8 +220,17 @@ public final class DustCommand {
         helpLine(sender, "help", "help");
         if (sender.hasPermission(PERM_SCAN)) {
             helpLine(sender, "scan [world|all] [--threshold 5m]", "scan");
+        }
+        if (sender.hasPermission(PERM_SCAN_STOP)) {
+            helpLine(sender, "scan stop", "scan-stop");
+        }
+        if (sender.hasPermission(PERM_REPORT)) {
             helpLine(sender, "report [id]", "report");
+        }
+        if (sender.hasPermission(PERM_REPORT_EXPORT)) {
             helpLine(sender, "report export [json|csv]", "report-export");
+        }
+        if (sender.hasPermission(PERM_RADIUS)) {
             helpLine(sender, "radius [world] [minTime]", "radius");
         }
         if (sender.hasPermission(PERM_CHECK)) {

@@ -78,6 +78,7 @@ Main command: `/chunkdust`, alias `/dust`. Running `/dust` in game opens the men
 | `/dust` | Open the menu (in game) or show help (console) |
 | `/dust help` | Show help |
 | `/dust scan [world\|all] [--threshold 5m]` | Dry run. Scans and saves a report, deletes nothing |
+| `/dust scan stop` | Stop a running scan |
 | `/dust report [id]` | Show a report summary (latest by default) |
 | `/dust report export [id] [json\|csv]` | Save the full per-chunk report to a file |
 | `/dust run [world\|all] [--threshold 5m]` | Queue a trim for the next restart. Shows a summary and a confirm code |
@@ -99,18 +100,30 @@ Times can be written as `30s`, `5m`, `1h` or `6000t` (ticks). A plain number mea
 
 ## Permissions
 
-All permissions default to op.
+All permissions default to op. `chunkdust.admin` gives everything.
 
 | Permission | Allows |
 |---|---|
 | `chunkdust.admin` | Everything below |
 | `chunkdust.gui` | Opening the menu |
-| `chunkdust.scan` | `scan`, `report`, `radius` |
-| `chunkdust.run` | `run`, `confirm`, `cancel` |
-| `chunkdust.status` | `status`, `providers` |
-| `chunkdust.check` | `check` |
-| `chunkdust.protect` | `protect` and teleporting to zones from the menu |
-| `chunkdust.reload` | `reload` |
+| `chunkdust.scan` | `/dust scan` |
+| `chunkdust.scan.stop` | `/dust scan stop` |
+| `chunkdust.report` | `/dust report` |
+| `chunkdust.report.export` | `/dust report export` |
+| `chunkdust.radius` | `/dust radius` |
+| `chunkdust.check` | `/dust check` |
+| `chunkdust.run` | `/dust run` and `/dust confirm` |
+| `chunkdust.cancel` | `/dust cancel` |
+| `chunkdust.status` | `/dust status` |
+| `chunkdust.providers` | `/dust providers` |
+| `chunkdust.protect` | All of the `chunkdust.protect.*` permissions below |
+| `chunkdust.protect.list` | `/dust protect list` |
+| `chunkdust.protect.add` | `/dust protect here` and `/dust protect area` |
+| `chunkdust.protect.remove` | `/dust protect remove` |
+| `chunkdust.protect.teleport` | Teleporting to zones from the menu |
+| `chunkdust.settings` | Changing settings from the menu |
+| `chunkdust.reload` | `/dust reload` |
+| `chunkdust.notify` | Getting told when a scan finishes or a trim is queued, cancelled or done |
 
 ---
 

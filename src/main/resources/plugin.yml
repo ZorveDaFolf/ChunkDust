@@ -28,29 +28,78 @@ permissions:
     children:
       chunkdust.gui: true
       chunkdust.scan: true
-      chunkdust.run: true
-      chunkdust.status: true
+      chunkdust.scan.stop: true
+      chunkdust.report: true
+      chunkdust.report.export: true
+      chunkdust.radius: true
       chunkdust.check: true
+      chunkdust.run: true
+      chunkdust.cancel: true
+      chunkdust.status: true
+      chunkdust.providers: true
       chunkdust.protect: true
+      chunkdust.settings: true
       chunkdust.reload: true
+      chunkdust.notify: true
   chunkdust.gui:
     description: Open the menu
     default: op
   chunkdust.scan:
-    description: Use scan, report and radius
+    description: Start scans (dry runs that delete nothing)
     default: op
-  chunkdust.run:
-    description: Queue, confirm and cancel trims
+  chunkdust.scan.stop:
+    description: Stop a running scan
     default: op
-  chunkdust.status:
-    description: Use status and providers
+  chunkdust.report:
+    description: Read scan reports
+    default: op
+  chunkdust.report.export:
+    description: Save a scan's full per-chunk list to a file
+    default: op
+  chunkdust.radius:
+    description: Use /dust radius
     default: op
   chunkdust.check:
     description: Check the chunk you're standing in
     default: op
+  chunkdust.run:
+    description: Queue a trim for the next restart and confirm it
+    default: op
+  chunkdust.cancel:
+    description: Cancel the pending trim
+    default: op
+  chunkdust.status:
+    description: See the pending job, last run and last scan
+    default: op
+  chunkdust.providers:
+    description: See which claim plugins were found
+    default: op
   chunkdust.protect:
-    description: Manage protected zones
+    description: Everything about protected zones
+    default: op
+    children:
+      chunkdust.protect.list: true
+      chunkdust.protect.add: true
+      chunkdust.protect.remove: true
+      chunkdust.protect.teleport: true
+  chunkdust.protect.list:
+    description: List protected zones
+    default: op
+  chunkdust.protect.add:
+    description: Create protected zones
+    default: op
+  chunkdust.protect.remove:
+    description: Remove protected zones
+    default: op
+  chunkdust.protect.teleport:
+    description: Teleport to protected zones from the menu
+    default: op
+  chunkdust.settings:
+    description: Change settings from the menu
     default: op
   chunkdust.reload:
     description: Reload the config and messages
+    default: op
+  chunkdust.notify:
+    description: Get told when a scan finishes or a trim is queued, cancelled or done
     default: op

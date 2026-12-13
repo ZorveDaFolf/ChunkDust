@@ -137,6 +137,10 @@ final class ScanCommands {
     // ---- report ----
 
     void report(CommandSender sender, String id) {
+        if (!sender.hasPermission(DustCommand.PERM_REPORT)) {
+            msg().send(sender, "general.no-permission", Placeholder.unparsed("permission", DustCommand.PERM_REPORT));
+            return;
+        }
         ReportStore store = plugin.reportStore();
         try {
             Optional<String> chosen = id != null ? Optional.of(id) : store.latestId();

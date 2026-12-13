@@ -20,6 +20,7 @@ help:
   commands:
     help: "Show this help"
     scan: "Dry run: see what would be deleted"
+    scan-stop: "Stop the running scan"
     report: "Show the latest scan report"
     report-export: "Save every chunk of the latest scan to a file"
     radius: "Smallest radius around spawn that holds the visited chunks"
