@@ -5,6 +5,7 @@ import dev.zorve.chunkdust.config.PluginConfig;
 import dev.zorve.chunkdust.message.Messages;
 import dev.zorve.chunkdust.report.ReportStore;
 import dev.zorve.chunkdust.scan.ScanService;
+import dev.zorve.chunkdust.util.Tasks;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.nio.file.Path;
 import org.bukkit.Bukkit;
@@ -12,6 +13,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 public final class ChunkDustPlugin extends JavaPlugin {
 
+    private final Tasks tasks = new Tasks(this);
     private Messages messages;
     private PluginConfig pluginConfig;
     private ReportStore reportStore;
@@ -71,6 +73,10 @@ public final class ChunkDustPlugin extends JavaPlugin {
             getLogger().warning("config.yml: " + warning);
         });
         return warnings[0];
+    }
+
+    public Tasks tasks() {
+        return tasks;
     }
 
     public Messages messages() {

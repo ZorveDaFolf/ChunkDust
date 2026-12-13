@@ -11,8 +11,8 @@ import org.bukkit.Location;
 import org.bukkit.World;
 
 /**
- * Everything a scan needs to know about one world, captured on the main thread so scan threads never
- * touch the Bukkit API.
+ * Everything a scan needs to know about one world, captured on the global region thread (the main thread on
+ * Paper) so scan threads never touch the Bukkit API.
  */
 public record WorldTarget(
         String worldName,
@@ -25,7 +25,7 @@ public record WorldTarget(
         ChunkRules rules) {
 
     /**
-     * Captures a world. Must run on the main thread.
+     * Captures a world. Must run on the global region thread: force-loaded chunks can only be read there.
      *
      * @param thresholdOverride ticks from --threshold, or null to use the configured threshold
      */

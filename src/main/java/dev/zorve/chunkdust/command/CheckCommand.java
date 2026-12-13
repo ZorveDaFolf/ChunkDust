@@ -11,6 +11,7 @@ import dev.zorve.chunkdust.util.TimeParser;
 import java.util.List;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Chunk;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 
 /**
@@ -25,23 +26,33 @@ final class CheckCommand {
         this.plugin = plugin;
     }
 
+    /** Call on the player's own thread (where their commands run). */
     void check(Player player) {
-        Messages msg = plugin.messages();
-        PluginConfig config = plugin.pluginConfig();
+        // The chunk can only be read on the thread that owns it, which is the player's.
         Chunk chunk = player.getLocation().getChunk();
         int x = chunk.getX();
         int z = chunk.getZ();
         long inhabited = chunk.getInhabitedTime();
+        World world = chunk.getWorld();
+        // Force-loaded chunks and spawn can only be read on the global region.
+        plugin.tasks().global(() -> {
+            WorldTarget target = WorldTarget.capture(world, plugin.pluginConfig(), null);
+            // A loaded chunk the player stands in is always fully generated.
+            ChunkData data = new ChunkData(-1, true, x, z, true, inhabited, "minecraft:full", false, List.of());
+            ChunkRules.Decision decision = target.rules().decide(x, z, data);
+            plugin.tasks().forPlayer(player, () -> show(player, world, x, z, inhabited, target, decision));
+        });
+    }
 
-        WorldTarget target = WorldTarget.capture(chunk.getWorld(), config, null);
-        // A loaded chunk the player stands in is always fully generated.
-        ChunkData data = new ChunkData(-1, true, x, z, true, inhabited, "minecraft:full", false, List.of());
-        ChunkRules.Decision decision = target.rules().decide(x, z, data);
+    private void show(Player player, World world, int x, int z, long inhabited, WorldTarget target,
+                      ChunkRules.Decision decision) {
+        Messages msg = plugin.messages();
+        PluginConfig config = plugin.pluginConfig();
 
         msg.send(player, "check.header",
                 Placeholder.unparsed("x", String.valueOf(x)),
                 Placeholder.unparsed("z", String.valueOf(z)),
-                Placeholder.unparsed("world", chunk.getWorld().getName()),
+                Placeholder.unparsed("world", world.getName()),
                 Placeholder.unparsed("region", RegionPos.ofChunk(x, z).fileName()));
         msg.send(player, "check.time",
                 Placeholder.unparsed("time", TimeParser.formatHuman(inhabited)),

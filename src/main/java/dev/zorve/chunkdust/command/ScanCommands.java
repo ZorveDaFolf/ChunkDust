@@ -19,6 +19,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
@@ -84,11 +86,23 @@ final class ScanCommands {
         msg().send(sender, "scan.started",
                 Placeholder.unparsed("worlds", names),
                 Placeholder.unparsed("threshold", thresholdLabel));
-        scans.start(sender, worlds, threshold).thenAccept(result -> {
-            if (sender instanceof Player p && !p.isOnline()) {
+        startScan(sender, worlds, threshold, result -> announce(sender, result));
+    }
+
+    /**
+     * Starts a scan on the global region (commands from players run on the player's region on Folia)
+     * and hands the result back on the sender's own thread.
+     */
+    private void startScan(CommandSender sender, List<World> worlds, Long threshold, Consumer<ScanResult> done) {
+        plugin.tasks().global(() -> {
+            CompletableFuture<ScanResult> future;
+            try {
+                future = plugin.scanService().start(sender, worlds, threshold);
+            } catch (IllegalStateException e) {
+                plugin.tasks().forSender(sender, () -> msg().send(sender, "scan.already-running"));
                 return;
             }
-            announce(sender, result);
+            future.thenAccept(result -> plugin.tasks().forSender(sender, () -> done.accept(result)));
         });
     }
 
@@ -159,7 +173,7 @@ final class ScanCommands {
         }
         boolean csv = format != null && format.equalsIgnoreCase("csv");
         Path folder = plugin.reportsFolder();
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        plugin.tasks().async(() -> {
             String text;
             try {
                 Path file = csv ? ChunkExport.writeCsv(last, folder) : ChunkExport.writeJson(last, folder);
@@ -169,7 +183,7 @@ final class ScanCommands {
                 text = "failed:" + e.getMessage();
             }
             String outcome = text;
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            plugin.tasks().forSender(sender, () -> {
                 if (outcome.startsWith("done:")) {
                     msg().send(sender, "report.export-done",
                             Placeholder.unparsed("file", "plugins/ChunkDust/" + outcome.substring(5).replace('\\', '/')));
@@ -213,7 +227,7 @@ final class ScanCommands {
             return;
         }
         msg().send(sender, "radius.scanning", Placeholder.unparsed("world", world.getName()));
-        plugin.scanService().start(sender, List.of(world), null).thenAccept(result -> {
+        startScan(sender, List.of(world), null, result -> {
             WorldScanResult scanned = findWorld(result, world.getName());
             if (scanned == null || result.state() != ScanResult.State.COMPLETED) {
                 msg().send(sender, "scan.failed");

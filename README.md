@@ -2,7 +2,7 @@
 
 A free Paper plugin that clears out the chunks nobody actually uses.
 
-ChunkDust reads each chunk's `InhabitedTime` (how long players have been near it) straight from the region files. Chunks below a threshold you set, for example 5 minutes, get deleted and regenerate fresh if someone ever goes back. Anything protected by a claim plugin is never touched. Every trim starts with a dry-run preview, and backups are made automatically.
+ChunkDust reads each chunk's `InhabitedTime` (how long players have been near it) straight from the region files. Chunks below a threshold you set, for example 5 minutes, get deleted and regenerate fresh if someone ever goes back. Anything protected by a claim plugin is never touched. Every trim starts with a dry-run preview and needs a confirm.
 
 > **Status:** in development. There is no release yet, and commands or config may still change.
 
@@ -17,7 +17,7 @@ ChunkDust reads each chunk's `InhabitedTime` (how long players have been near it
 - Built-in protections too: spawn radius, manual zones, force-loaded chunks, player logout and respawn points.
 - Dry-run scans with a full report of what would be deleted and why each kept chunk was kept.
 - Per-world settings (threshold, radius limits, on/off).
-- Automatic backups before every trim, and one-command restore.
+- Safe to restart or crash mid-trim: the next startup finishes the interrupted work, so region, entity and POI files never end up half-edited.
 - Commands **and** an in-game menu.
 - Cleans up `region`, `entities` and `poi` together, so no ghost mobs or old villager job sites show up after regen.
 
@@ -27,9 +27,11 @@ ChunkDust reads each chunk's `InhabitedTime` (how long players have been near it
 
 1. **Scan.** `/dust scan` reads the region files without changing anything and tells you how many chunks would go.
 2. **Queue.** `/dust run` takes a snapshot of every claim and protected area, shows a summary and asks you to confirm.
-3. **Restart.** On the next startup, before any world loads, ChunkDust backs up the affected region files, checks every chunk again and removes the unused ones.
+3. **Restart.** On the next startup, before any world loads, ChunkDust checks every chunk again and removes the unused ones.
 
 Trims run at startup because the server keeps region files open while worlds are loaded. Editing them live is how worlds get corrupted.
+
+> **Back up your worlds before your first trim.** Deleted chunks are gone for good. ChunkDust doesn't make backups itself, so use your host's backup tool or copy the world folders while the server is stopped.
 
 ---
 
@@ -43,11 +45,12 @@ Trims run at startup because the server keeps region files open while worlds are
 
 ## Installing
 
-1. Drop `ChunkDust.jar` into `plugins/`.
+1. Download the latest `ChunkDust-<version>.jar` from the [Releases page](https://github.com/ZorveDaFolf/ChunkDust/releases) and drop it into `plugins/`.
 2. Start the server once so the config gets created.
 3. Open `plugins/ChunkDust/config.yml` and turn on the worlds you want trimmed. Every world is **off** until you turn it on.
 4. Run `/dust providers` to check your claim plugins were found.
 5. Run `/dust scan` and read the report before trimming anything.
+6. Back up your worlds before your first `/dust run`.
 
 ---
 
@@ -88,9 +91,6 @@ Main command: `/chunkdust`, alias `/dust`. Running `/dust` in game opens the men
 | `/dust protect remove <name>` | Remove a protected zone |
 | `/dust protect list` | List protected zones |
 | `/dust providers` | Show which claim plugins were found and how many areas each protects |
-| `/dust backups list` | List backups with size and date |
-| `/dust backups restore <id>` | Restore a backup on the next restart (needs confirm) |
-| `/dust backups delete <id>` | Delete a backup (needs confirm) |
 | `/dust reload` | Reload the config and messages |
 
 Times can be written as `30s`, `5m`, `1h` or `6000t` (ticks). A plain number means seconds.
@@ -110,7 +110,6 @@ All permissions default to op.
 | `chunkdust.status` | `status`, `providers` |
 | `chunkdust.check` | `check` |
 | `chunkdust.protect` | `protect` and teleporting to zones from the menu |
-| `chunkdust.backups` | `backups` |
 | `chunkdust.reload` | `reload` |
 
 ---
@@ -121,9 +120,9 @@ All permissions default to op.
 
 - **Scan** and **Trim** walk you through it step by step: pick worlds, pick a threshold, look at the preview, confirm.
 - **Check this chunk** shows the chunk you're in, its time and what protects it.
-- **Protections**, **Providers**, **Backups**, **Settings** and **History** each have their own page.
+- **Protections**, **Providers**, **Settings** and **History** each have their own page.
 
-Trims from the menu need a shift-click to confirm. If backups are turned off, the menu won't confirm a trim at all and you have to use `/dust confirm` in chat.
+Trims from the menu need a shift-click to confirm.
 
 ---
 
@@ -141,7 +140,6 @@ Trims from the menu need a shift-click to confirm. If backups are turned off, th
 | `protection.default-padding` | `1` | Extra chunks kept around every protected area |
 | `protection.providers.<plugin>` | on | Turn a claim plugin integration on or off, and set its padding |
 | `protection.block-entities.enabled` | `false` | Keep chunks with chests, barrels and so on. Off by default because villages and dungeons have chests too |
-| `backups.keep` | `3` | How many backups to keep |
 | `execution.restart-after-queue` | `false` | Restart the server right after a trim is queued |
 | `schedule.enabled` | `false` | Queue a trim on a weekly schedule |
 

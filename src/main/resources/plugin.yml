@@ -3,6 +3,7 @@ version: '${version}'
 main: dev.zorve.chunkdust.ChunkDustPlugin
 description: '${description}'
 api-version: '1.20.6'
+folia-supported: true
 website: https://github.com/ZorveDaFolf/ChunkDust
 
 # Claim plugins are soft dependencies so their classes are visible to ChunkDust and so
@@ -31,7 +32,6 @@ permissions:
       chunkdust.status: true
       chunkdust.check: true
       chunkdust.protect: true
-      chunkdust.backups: true
       chunkdust.reload: true
   chunkdust.gui:
     description: Open the menu
@@ -50,9 +50,6 @@ permissions:
     default: op
   chunkdust.protect:
     description: Manage protected zones
-    default: op
-  chunkdust.backups:
-    description: List, restore and delete backups
     default: op
   chunkdust.reload:
     description: Reload the config and messages

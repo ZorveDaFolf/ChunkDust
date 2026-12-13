@@ -2,7 +2,8 @@
 # Docs: https://github.com/ZorveDaFolf/ChunkDust
 #
 # Times can be written as 30s, 5m, 1h or 6000t (ticks). A plain number means seconds.
-# Nothing is ever deleted without a scan preview, a confirm step and (by default) a backup.
+# Nothing is ever deleted without a scan preview and a confirm step.
+# ChunkDust doesn't back up your worlds. Make a backup before your first trim.
 
 config-version: 1
 
@@ -73,15 +74,8 @@ execution:
   # Restart the server right after a trim is queued.
   restart-after-queue: false
   # "spigot" uses the restart script from spigot.yml, "shutdown" stops the server
-  # and lets your panel or start script bring it back up.
+  # and lets your panel or start script bring it back up. Folia always uses "shutdown".
   restart-method: spigot
-
-backups:
-  enabled: true
-  # Oldest backups get deleted once there are more than this.
-  keep: 3
-  # Relative to plugins/ChunkDust/
-  folder: backups
 
 schedule:
   enabled: false

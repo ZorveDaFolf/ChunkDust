@@ -3,6 +3,7 @@ package dev.zorve.chunkdust.scan;
 import dev.zorve.chunkdust.ChunkDustPlugin;
 import dev.zorve.chunkdust.config.PluginConfig;
 import dev.zorve.chunkdust.report.ReportStore;
+import dev.zorve.chunkdust.util.Tasks;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -55,8 +56,9 @@ public final class ScanService {
     }
 
     /**
-     * Starts a scan. Must be called on the main thread. The future completes on the main thread, after
-     * the summary report has been saved.
+     * Starts a scan. Must be called on the global region thread (the main thread on Paper), because it
+     * reads world-wide state like force-loaded chunks. The future completes on the global region thread,
+     * after the summary report has been saved.
      *
      * @throws IllegalStateException if a scan is already running
      */
@@ -66,8 +68,14 @@ public final class ScanService {
         }
         PluginConfig config = plugin.pluginConfig();
         if (config.saveWorldsBeforeScan()) {
-            for (World world : worlds) {
-                world.save();
+            if (Tasks.isFolia()) {
+                // Folia only saves the chunks of the calling region, so a save from here does nothing
+                // useful. The scan reads what's on disk; autosave keeps that close enough for a preview.
+                plugin.getLogger().fine("Skipping the pre-scan world save on Folia");
+            } else {
+                for (World world : worlds) {
+                    world.save();
+                }
             }
         }
         List<WorldTarget> targets = new ArrayList<>();
@@ -85,8 +93,9 @@ public final class ScanService {
         BossBar bar = BossBar.bossBar(plugin.messages().get("scan.bossbar",
                         Placeholder.unparsed("done", "0"), Placeholder.unparsed("total", "?")),
                 0f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
-        if (starter instanceof Player p) {
-            p.showBossBar(bar);
+        Player barViewer = starter instanceof Player p ? p : null;
+        if (barViewer != null) {
+            plugin.tasks().forPlayer(barViewer, () -> barViewer.showBossBar(bar));
         }
 
         AtomicInteger lastPercent = new AtomicInteger(-1);
@@ -99,12 +108,14 @@ public final class ScanService {
             if (percent / 10 != previous / 10 || previous < 0) {
                 plugin.getLogger().info("Scan " + id + ": " + percent + "% (" + done + "/" + total + " region files)");
             }
-            Bukkit.getScheduler().runTask(plugin, () -> {
-                bar.progress(Math.min(1f, percent / 100f));
-                bar.name(plugin.messages().get("scan.bossbar",
-                        Placeholder.unparsed("done", String.valueOf(done)),
-                        Placeholder.unparsed("total", String.valueOf(total))));
-            });
+            if (barViewer != null) {
+                plugin.tasks().forPlayer(barViewer, () -> {
+                    bar.progress(Math.min(1f, percent / 100f));
+                    bar.name(plugin.messages().get("scan.bossbar",
+                            Placeholder.unparsed("done", String.valueOf(done)),
+                            Placeholder.unparsed("total", String.valueOf(total))));
+                });
+            }
         };
 
         int threads = config.scanThreads();
@@ -125,12 +136,12 @@ public final class ScanService {
                 }
             }
             ScanResult finished = result;
-            Bukkit.getScheduler().runTask(plugin, () -> {
+            plugin.tasks().global(() -> {
                 lastResult = finished.state() == ScanResult.State.FAILED ? lastResult : finished;
                 running = null;
                 Player player = playerId == null ? null : Bukkit.getPlayer(playerId);
                 if (player != null) {
-                    player.hideBossBar(bar);
+                    plugin.tasks().forPlayer(player, () -> player.hideBossBar(bar));
                 }
                 future.complete(finished);
             });

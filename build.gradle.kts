@@ -103,3 +103,12 @@ tasks {
         jvmArgs("-Xms1G", "-Xmx2G", "-Dcom.mojang.eula.agree=true")
     }
 }
+
+// Local Folia test server: gradlew runFolia (override the version with -PfoliaVersion=1.21.11)
+val testFoliaVersion = providers.gradleProperty("foliaVersion").getOrElse("26.3")
+runPaper.folia.registerTask {
+    minecraftVersion(testFoliaVersion)
+    runDirectory(file("run/folia-$testFoliaVersion"))
+    javaLauncher = serverLauncher
+    jvmArgs("-Xms1G", "-Xmx2G", "-Dcom.mojang.eula.agree=true")
+}
