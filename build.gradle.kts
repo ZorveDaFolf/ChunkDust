@@ -1,0 +1,99 @@
+import xyz.jpenilla.runpaper.task.RunServer
+
+plugins {
+    java
+    id("com.gradleup.shadow") version "9.6.1"
+    id("xyz.jpenilla.run-paper") version "3.1.0"
+}
+
+group = "dev.zorve"
+version = "0.1.0-SNAPSHOT"
+description = "Trims unused chunks by InhabitedTime, with claim protection and backups"
+
+// Oldest Minecraft line we compile against. Compiling against the oldest supported API
+// keeps us from using methods that only exist on newer servers.
+val paperApiVersion = "1.20.6-R0.1-SNAPSHOT"
+// Server versions for the local test tasks. Override with -PmcVersion=26.3
+val testMcVersion = providers.gradleProperty("mcVersion").getOrElse("1.21.11")
+
+repositories {
+    mavenCentral()
+    maven("https://repo.papermc.io/repository/maven-public/")
+}
+
+dependencies {
+    compileOnly("io.papermc.paper:paper-api:$paperApiVersion")
+
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+// Test servers run on Java 25 so the same launcher works for 1.21.x and 26.x.
+val serverLauncher = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(25)
+}
+
+tasks {
+    compileJava {
+        options.encoding = "UTF-8"
+        options.release = 21
+        options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Xlint:-serial"))
+    }
+
+    processResources {
+        val props = mapOf("version" to project.version, "description" to project.description)
+        inputs.properties(props)
+        filteringCharset = "UTF-8"
+        filesMatching("plugin.yml") {
+            expand(props)
+        }
+    }
+
+    test {
+        useJUnitPlatform()
+    }
+
+    jar {
+        // Only the shaded jar is the real plugin jar.
+        enabled = false
+    }
+
+    shadowJar {
+        archiveBaseName = "ChunkDust"
+        archiveClassifier = ""
+        // We don't touch server internals, so tell Paper (1.20.5 to 1.21.11) to skip remapping the jar.
+        manifest.attributes["paperweight-mappings-namespace"] = "mojang"
+    }
+
+    assemble {
+        dependsOn(shadowJar)
+    }
+
+    runServer {
+        minecraftVersion(testMcVersion)
+        runDirectory(file("run/paper-$testMcVersion"))
+        javaLauncher = serverLauncher
+        jvmArgs("-Xms1G", "-Xmx2G", "-Dcom.mojang.eula.agree=true")
+    }
+
+    // Local Leaf test server. Download a Leaf jar yourself and pass its path:
+    //   gradlew runLeaf -PleafJar=C:/path/to/leaf.jar
+    register<RunServer>("runLeaf") {
+        group = "run paper"
+        description = "Runs a Leaf test server with the plugin (needs -PleafJar=<path>)"
+        val leafJar = providers.gradleProperty("leafJar")
+        onlyIf("needs -PleafJar=<path to a Leaf server jar>") { leafJar.isPresent }
+        if (leafJar.isPresent) {
+            serverJar(file(leafJar.get()))
+        }
+        pluginJars(shadowJar.flatMap { it.archiveFile })
+        runDirectory(file("run/leaf"))
+        javaLauncher = serverLauncher
+        jvmArgs("-Xms1G", "-Xmx2G", "-Dcom.mojang.eula.agree=true")
+    }
+}

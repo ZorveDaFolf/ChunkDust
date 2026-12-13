@@ -1,0 +1,18 @@
+# ChunkDust messages. Uses MiniMessage: https://docs.papermc.io/adventure/minimessage/format/
+# <prefix> is replaced with the prefix below in every message.
+
+prefix: "<gray>[<aqua>ChunkDust</aqua>]</gray>"
+
+general:
+  no-permission: "<prefix> <red>You need <white><permission></white> for that."
+  reloaded: "<prefix> <green>Config and messages reloaded."
+  reload-failed: "<prefix> <red>Reload failed: <white><error></white>. Check the console."
+  not-implemented: "<prefix> <yellow>That isn't available yet in this build."
+
+help:
+  header: "<aqua><bold>ChunkDust</bold></aqua> <gray>v<version></gray>"
+  line: "<gray>/dust <white><usage></white> <dark_gray>-</dark_gray> <description>"
+  footer: "<dark_gray>Times: 30s, 5m, 1h or 6000t (ticks). A plain number is seconds."
+  commands:
+    help: "Show this help"
+    reload: "Reload the config and messages"

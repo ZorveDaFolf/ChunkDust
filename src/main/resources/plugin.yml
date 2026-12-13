@@ -1,0 +1,59 @@
+name: ChunkDust
+version: '${version}'
+main: dev.zorve.chunkdust.ChunkDustPlugin
+description: '${description}'
+api-version: '1.20.6'
+website: https://github.com/ZorveDaFolf/ChunkDust
+
+# Claim plugins are soft dependencies so their classes are visible to ChunkDust and so
+# ChunkDust is disabled before them (the protection snapshot is refreshed in onDisable).
+softdepend:
+  - GriefDefender
+  - GriefPrevention
+  - WorldGuard
+  - Lands
+  - Towny
+  - HuskClaims
+  - Residence
+  - PlotSquared
+  - Chunky
+
+# Commands are registered through Paper's Brigadier lifecycle API, not here.
+
+permissions:
+  chunkdust.admin:
+    description: Everything ChunkDust can do
+    default: op
+    children:
+      chunkdust.gui: true
+      chunkdust.scan: true
+      chunkdust.run: true
+      chunkdust.status: true
+      chunkdust.check: true
+      chunkdust.protect: true
+      chunkdust.backups: true
+      chunkdust.reload: true
+  chunkdust.gui:
+    description: Open the menu
+    default: op
+  chunkdust.scan:
+    description: Use scan, report and radius
+    default: op
+  chunkdust.run:
+    description: Queue, confirm and cancel trims
+    default: op
+  chunkdust.status:
+    description: Use status and providers
+    default: op
+  chunkdust.check:
+    description: Check the chunk you're standing in
+    default: op
+  chunkdust.protect:
+    description: Manage protected zones
+    default: op
+  chunkdust.backups:
+    description: List, restore and delete backups
+    default: op
+  chunkdust.reload:
+    description: Reload the config and messages
+    default: op

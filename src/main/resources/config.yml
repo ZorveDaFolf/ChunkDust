@@ -1,0 +1,103 @@
+# ChunkDust config
+# Docs: https://github.com/ZorveDaFolf/ChunkDust
+#
+# Times can be written as 30s, 5m, 1h or 6000t (ticks). A plain number means seconds.
+# Nothing is ever deleted without a scan preview, a confirm step and (by default) a backup.
+
+config-version: 1
+
+# Settings for any world that isn't listed under "worlds".
+defaults:
+  # Every world is off until you turn it on.
+  enabled: false
+  # Chunks with less InhabitedTime than this get deleted. 5m is aggressive:
+  # it keeps only chunks players actually spent time near.
+  threshold: 5m
+  # Remove leftover half-generated chunks (Status is not "full").
+  delete-unfinished-chunks: true
+  # Keep chunks whose data can't be read. Leave this on.
+  keep-unreadable-chunks: true
+  # Blocks around world spawn that are always kept.
+  keep-spawn-radius: 256
+  # Always keep everything inside this circle (block coordinates). radius 0 = off.
+  keep-radius:
+    center-x: 0
+    center-z: 0
+    radius: 0
+  # Delete everything outside this radius from 0,0 (in blocks). Protections still win. 0 = off.
+  max-radius: 0
+
+# Per-world overrides. Any option from "defaults" can be set here.
+worlds:
+  world:
+    enabled: true
+  world_nether:
+    enabled: true
+  world_the_end:
+    enabled: false
+
+protection:
+  # Extra chunks kept around every protected area.
+  default-padding: 1
+  force-loaded-chunks: true
+  players:
+    last-logout: true
+    respawn-points: true
+    # Chunks kept around each of those points.
+    radius: 2
+  block-entities:
+    # Keep chunks that contain one of these block entities. Off by default because
+    # natural structures have chests too, so this also keeps villages and dungeons.
+    enabled: false
+    ids:
+      - minecraft:chest
+      - minecraft:barrel
+      - minecraft:shulker_box
+      - minecraft:sign
+  providers:
+    griefdefender:   { enabled: true, padding: 1 }
+    griefprevention: { enabled: true, padding: 1 }
+    worldguard:      { enabled: true, padding: 1 }
+    lands:           { enabled: true, padding: 1 }
+    towny:           { enabled: true, padding: 1 }
+    huskclaims:      { enabled: true, padding: 1 }
+    residence:       { enabled: true, padding: 1 }
+    plotsquared:     { enabled: true, padding: 0 }
+  # If a claim plugin fails to give its claims, don't delete anything.
+  abort-if-provider-fails: true
+
+execution:
+  save-worlds-before-scan: true
+  # Threads used to read region files. Scans are disk-bound, so more rarely helps.
+  scan-threads: 2
+  # Restart the server right after a trim is queued.
+  restart-after-queue: false
+  # "spigot" uses the restart script from spigot.yml, "shutdown" stops the server
+  # and lets your panel or start script bring it back up.
+  restart-method: spigot
+
+backups:
+  enabled: true
+  # Oldest backups get deleted once there are more than this.
+  keep: 3
+  # Relative to plugins/ChunkDust/
+  folder: backups
+
+schedule:
+  enabled: false
+  days: [SUNDAY]
+  # Server local time. Queues a trim, which runs on the next restart.
+  time: "04:00"
+  # Also restart right away.
+  restart: false
+
+reports:
+  keep: 10
+
+gui:
+  sounds: true
+
+# Experimental, not available yet.
+prevention:
+  enabled: false
+  pause-while-chunky-runs: true

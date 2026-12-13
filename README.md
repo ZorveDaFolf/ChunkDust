@@ -35,7 +35,7 @@ Trims run at startup because the server keeps region files open while worlds are
 ## Requirements
 
 - Paper or a Paper fork (Purpur, Leaf). Folia isn't supported.
-- Minecraft 1.21.x or 26.x.
+- Minecraft 1.20.6, 1.21.x or 26.x.
 - Java 21 or newer.
 - Claim plugins are optional. ChunkDust picks up whichever ones are installed.
 
