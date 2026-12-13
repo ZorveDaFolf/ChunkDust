@@ -1,6 +1,8 @@
 package dev.zorve.chunkdust.config;
 
 import dev.zorve.chunkdust.util.TimeParser;
+import java.time.DateTimeException;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -8,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import net.kyori.adventure.bossbar.BossBar;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
@@ -19,17 +22,26 @@ public final class PluginConfig {
 
     /** Safe fallback for every world-level option. */
     private static final WorldSettings BUILT_IN_DEFAULTS =
-            new WorldSettings(false, 6000L, true, true, 256, 0, 0, 0, 0);
+            new WorldSettings(false, 6000L, true, true, 256, RadiusSetting.OFF, RadiusSetting.OFF);
 
+    private final Consumer<String> warn;
     private final WorldSettings defaults;
     private final Map<String, WorldSettings> worlds = new HashMap<>();
-    private final int scanThreads;
+
     private final boolean saveWorldsBeforeScan;
+    private final int scanThreads;
+    private final boolean scanBossBar;
+    private final BossBar.Color scanBossBarColor;
+    private final int logProgressEvery;
+
     private final boolean blockEntitiesEnabled;
     private final Set<String> blockEntityIds;
     private final boolean forceLoadedChunks;
+
     private final int reportsToKeep;
-    private final Consumer<String> warn;
+    private final int problemSamples;
+    private final String defaultExportFormat;
+    private final ZoneId timezone;
 
     private PluginConfig(FileConfiguration config, Consumer<String> warn) {
         this.warn = warn;
@@ -40,8 +52,13 @@ public final class PluginConfig {
                 worlds.put(name, readWorld(worldSection.getConfigurationSection(name), defaults, "worlds." + name));
             }
         }
-        this.scanThreads = clamp(config.getInt("execution.scan-threads", 2), 1, 16, "execution.scan-threads");
-        this.saveWorldsBeforeScan = config.getBoolean("execution.save-worlds-before-scan", true);
+
+        this.saveWorldsBeforeScan = config.getBoolean("scan.save-worlds-first", true);
+        this.scanThreads = clamp(config.getInt("scan.threads", 2), 1, 16, "scan.threads");
+        this.scanBossBar = config.getBoolean("scan.bossbar", true);
+        this.scanBossBarColor = bossBarColor(config.getString("scan.bossbar-color", "BLUE"));
+        this.logProgressEvery = clamp(config.getInt("scan.log-progress-every", 10), 0, 100, "scan.log-progress-every");
+
         this.blockEntitiesEnabled = config.getBoolean("protection.block-entities.enabled", false);
         List<String> ids = new ArrayList<>();
         for (String id : config.getStringList("protection.block-entities.ids")) {
@@ -50,7 +67,11 @@ public final class PluginConfig {
         }
         this.blockEntityIds = Set.copyOf(ids);
         this.forceLoadedChunks = config.getBoolean("protection.force-loaded-chunks", true);
+
         this.reportsToKeep = clamp(config.getInt("reports.keep", 10), 1, 1000, "reports.keep");
+        this.problemSamples = clamp(config.getInt("reports.problem-samples", 25), 0, 10_000, "reports.problem-samples");
+        this.defaultExportFormat = exportFormat(config.getString("reports.default-export-format", "json"));
+        this.timezone = zone(config.getString("reports.timezone", ""));
     }
 
     public static PluginConfig load(FileConfiguration config, Consumer<String> warn) {
@@ -66,12 +87,25 @@ public final class PluginConfig {
         return defaults;
     }
 
+    public boolean saveWorldsBeforeScan() {
+        return saveWorldsBeforeScan;
+    }
+
     public int scanThreads() {
         return scanThreads;
     }
 
-    public boolean saveWorldsBeforeScan() {
-        return saveWorldsBeforeScan;
+    public boolean scanBossBar() {
+        return scanBossBar;
+    }
+
+    public BossBar.Color scanBossBarColor() {
+        return scanBossBarColor;
+    }
+
+    /** Percent steps between console progress lines, 0 for none. */
+    public int logProgressEvery() {
+        return logProgressEvery;
     }
 
     public boolean blockEntitiesEnabled() {
@@ -89,6 +123,20 @@ public final class PluginConfig {
 
     public int reportsToKeep() {
         return reportsToKeep;
+    }
+
+    /** How many unreadable chunks a report lists by name. */
+    public int problemSamples() {
+        return problemSamples;
+    }
+
+    /** "json" or "csv". */
+    public String defaultExportFormat() {
+        return defaultExportFormat;
+    }
+
+    public ZoneId timezone() {
+        return timezone;
     }
 
     private WorldSettings readWorld(ConfigurationSection s, WorldSettings fallback, String path) {
@@ -111,10 +159,30 @@ public final class PluginConfig {
                 s.getBoolean("delete-unfinished-chunks", fallback.deleteUnfinishedChunks()),
                 s.getBoolean("keep-unreadable-chunks", fallback.keepUnreadableChunks()),
                 nonNegative(s, "keep-spawn-radius", fallback.keepSpawnRadius(), path),
-                s.getInt("keep-radius.center-x", fallback.keepRadiusCenterX()),
-                s.getInt("keep-radius.center-z", fallback.keepRadiusCenterZ()),
-                nonNegative(s, "keep-radius.radius", fallback.keepRadius(), path),
-                nonNegative(s, "max-radius", fallback.maxRadius(), path));
+                radius(s, "keep-radius", fallback.keepRadius(), path),
+                radius(s, "max-radius", fallback.maxRadius(), path));
+    }
+
+    private RadiusSetting radius(ConfigurationSection s, String key, RadiusSetting fallback, String path) {
+        if (!s.contains(key)) {
+            return fallback;
+        }
+        if (!s.isConfigurationSection(key)) {
+            warn.accept(path + "." + key + " needs a radius and a center, like:  " + key + ": { radius: 0, center: spawn }."
+                    + " Using " + fallback.radius() + " around " + fallback.centerText() + ".");
+            return fallback;
+        }
+        String keyPath = path + "." + key;
+        int radius = nonNegative(s, key + ".radius", fallback.radius(), path);
+        if (!s.contains(key + ".center")) {
+            return new RadiusSetting(radius, fallback.centerAtSpawn(), fallback.centerX(), fallback.centerZ());
+        }
+        try {
+            return RadiusSetting.parseCenter(radius, s.getString(key + ".center"));
+        } catch (IllegalArgumentException e) {
+            warn.accept(keyPath + ".center: " + e.getMessage() + " Using " + fallback.centerText() + ".");
+            return new RadiusSetting(radius, fallback.centerAtSpawn(), fallback.centerX(), fallback.centerZ());
+        }
     }
 
     private int nonNegative(ConfigurationSection s, String key, int fallback, String path) {
@@ -136,5 +204,35 @@ public final class PluginConfig {
             return clamped;
         }
         return value;
+    }
+
+    private BossBar.Color bossBarColor(String value) {
+        try {
+            return BossBar.Color.valueOf(value.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException | NullPointerException e) {
+            warn.accept("scan.bossbar-color: unknown color \"" + value + "\". Using BLUE.");
+            return BossBar.Color.BLUE;
+        }
+    }
+
+    private String exportFormat(String value) {
+        String format = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+        if (format.equals("json") || format.equals("csv")) {
+            return format;
+        }
+        warn.accept("reports.default-export-format must be json or csv, not \"" + value + "\". Using json.");
+        return "json";
+    }
+
+    private ZoneId zone(String value) {
+        if (value == null || value.isBlank()) {
+            return ZoneId.systemDefault();
+        }
+        try {
+            return ZoneId.of(value.trim());
+        } catch (DateTimeException e) {
+            warn.accept("reports.timezone: unknown timezone \"" + value + "\". Using the server's timezone.");
+            return ZoneId.systemDefault();
+        }
     }
 }

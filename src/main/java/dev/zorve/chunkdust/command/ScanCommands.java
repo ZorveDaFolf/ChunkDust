@@ -175,7 +175,8 @@ final class ScanCommands {
             msg().send(sender, "report.export-unavailable");
             return;
         }
-        boolean csv = format != null && format.equalsIgnoreCase("csv");
+        String chosen = format != null ? format : plugin.pluginConfig().defaultExportFormat();
+        boolean csv = chosen.equalsIgnoreCase("csv");
         Path folder = plugin.reportsFolder();
         plugin.tasks().async(() -> {
             String text;

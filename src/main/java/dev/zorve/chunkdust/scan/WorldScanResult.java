@@ -11,10 +11,11 @@ import java.util.TreeMap;
 /** Totals and per-region details of a scan for one world. Thread-safe while the scan runs. */
 public final class WorldScanResult {
 
-    /** How many unreadable chunks are listed by name in a report. The rest are only counted. */
-    public static final int MAX_PROBLEM_SAMPLES = 25;
+    /** Default for how many unreadable chunks are listed by name. The rest are only counted. */
+    public static final int DEFAULT_PROBLEM_SAMPLES = 25;
 
     private final WorldTarget target;
+    private final int maxProblemSamples;
     private final long[] counts = new long[Verdict.values().length];
     private final Map<String, Long> keptBySource = new TreeMap<>();
     private final List<String> problems = new ArrayList<>();
@@ -26,7 +27,12 @@ public final class WorldScanResult {
     private long problemCount;
 
     public WorldScanResult(WorldTarget target) {
+        this(target, DEFAULT_PROBLEM_SAMPLES);
+    }
+
+    public WorldScanResult(WorldTarget target, int maxProblemSamples) {
         this.target = target;
+        this.maxProblemSamples = Math.max(0, maxProblemSamples);
     }
 
     public WorldTarget target() {
@@ -57,7 +63,7 @@ public final class WorldScanResult {
 
     synchronized void problem(String description) {
         problemCount++;
-        if (problems.size() < MAX_PROBLEM_SAMPLES) {
+        if (problems.size() < maxProblemSamples) {
             problems.add(description);
         }
     }
@@ -115,7 +121,7 @@ public final class WorldScanResult {
         return Map.copyOf(keptBySource);
     }
 
-    /** A sample of unreadable chunks with the reason, at most {@link #MAX_PROBLEM_SAMPLES}. */
+    /** A sample of unreadable chunks with the reason, at most the configured number. */
     public synchronized List<String> problemSamples() {
         return List.copyOf(problems);
     }

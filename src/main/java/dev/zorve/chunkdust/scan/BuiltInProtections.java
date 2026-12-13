@@ -29,9 +29,9 @@ public final class BuiltInProtections implements ProtectionIndex {
         this.spawnX = spawnBlockX;
         this.spawnZ = spawnBlockZ;
         this.spawnRadius = settings.keepSpawnRadius();
-        this.keepCenterX = settings.keepRadiusCenterX();
-        this.keepCenterZ = settings.keepRadiusCenterZ();
-        this.keepRadius = settings.keepRadius();
+        this.keepCenterX = settings.keepRadius().resolveX(spawnBlockX);
+        this.keepCenterZ = settings.keepRadius().resolveZ(spawnBlockZ);
+        this.keepRadius = settings.keepRadius().radius();
         this.forceLoaded = Set.copyOf(new HashSet<>(forceLoadedKeys));
     }
 

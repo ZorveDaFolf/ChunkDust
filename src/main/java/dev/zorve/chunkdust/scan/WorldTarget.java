@@ -44,6 +44,7 @@ public record WorldTarget(
         ProtectionIndex protections = new BuiltInProtections(settings, spawn.getBlockX(), spawn.getBlockZ(), forceLoaded);
         Set<String> blockEntityIds = config.blockEntitiesEnabled() ? config.blockEntityIds() : Set.of();
         return new WorldTarget(world.getName(), world.getUID(), world.getEnvironment(), DimensionFolder.of(world),
-                settings, spawn.getBlockX(), spawn.getBlockZ(), new ChunkRules(settings, protections, blockEntityIds));
+                settings, spawn.getBlockX(), spawn.getBlockZ(), new ChunkRules(settings, protections, blockEntityIds,
+                spawn.getBlockX(), spawn.getBlockZ()));
     }
 }

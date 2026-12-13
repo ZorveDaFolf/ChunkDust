@@ -147,12 +147,16 @@ Trims from the menu need a shift-click to confirm.
 |---|---|---|
 | `defaults.threshold` | `5m` | Chunks with less time than this get deleted |
 | `defaults.keep-spawn-radius` | `256` | Blocks around world spawn that are always kept |
-| `defaults.max-radius` | `0` (off) | Delete everything outside this radius. Protections still win |
+| `defaults.keep-radius` | `0` (off) | Always keep everything inside this circle. `center` is `spawn` or `x, z` |
+| `defaults.max-radius` | `0` (off) | Delete everything outside this circle, like a Chunky trim. Protections still win |
 | `defaults.delete-unfinished-chunks` | `true` | Remove leftover half-generated chunks |
 | `worlds.<name>.enabled` | `false` | Turn trimming on per world |
 | `protection.default-padding` | `1` | Extra chunks kept around every protected area |
 | `protection.providers.<plugin>` | on | Turn a claim plugin integration on or off, and set its padding |
 | `protection.block-entities.enabled` | `false` | Keep chunks with chests, barrels and so on. Off by default because villages and dungeons have chests too |
+| `scan.bossbar` | `true` | Show a progress bar to the player who started a scan |
+| `reports.keep` | `10` | How many scan reports to keep |
+| `reports.timezone` | server | Timezone for report names, like `Europe/Berlin` |
 | `execution.restart-after-queue` | `false` | Restart the server right after a trim is queued |
 | `schedule.enabled` | `false` | Queue a trim on a weekly schedule |
 

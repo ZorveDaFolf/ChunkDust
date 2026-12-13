@@ -91,10 +91,11 @@ class ReportStoreTest {
         assertTrue(settings.get("keepUnreadableChunks").getAsBoolean());
         assertEquals(256, settings.get("keepSpawnRadius").getAsInt());
         JsonObject keepRadius = settings.getAsJsonObject("keepRadius");
-        assertEquals(10, keepRadius.get("centerX").getAsInt());
-        assertEquals(-20, keepRadius.get("centerZ").getAsInt());
+        assertEquals("10, -20", keepRadius.get("center").getAsString());
         assertEquals(64, keepRadius.get("radius").getAsInt());
-        assertEquals(5000, settings.get("maxRadius").getAsInt());
+        JsonObject maxRadius = settings.getAsJsonObject("maxRadius");
+        assertEquals(5000, maxRadius.get("radius").getAsInt());
+        assertEquals("spawn", maxRadius.get("center").getAsString());
 
         JsonObject counts = world.getAsJsonObject("counts");
         assertEquals(Set.of("DELETE_BELOW_THRESHOLD", "KEEP_INHABITED", "KEEP_SPAWN_RADIUS", "KEEP_UNREADABLE"),

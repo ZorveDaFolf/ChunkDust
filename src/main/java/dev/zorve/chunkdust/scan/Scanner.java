@@ -41,6 +41,15 @@ public final class Scanner {
      */
     public static ScanResult run(String id, String startedBy, List<WorldTarget> targets, int threads,
                                  Listener listener, AtomicBoolean cancelled) {
+        return run(id, startedBy, targets, threads, WorldScanResult.DEFAULT_PROBLEM_SAMPLES, listener, cancelled);
+    }
+
+    /**
+     * Same as {@link #run(String, String, List, int, Listener, AtomicBoolean)} with a custom number of
+     * unreadable chunks listed by name per world.
+     */
+    public static ScanResult run(String id, String startedBy, List<WorldTarget> targets, int threads,
+                                 int problemSamples, Listener listener, AtomicBoolean cancelled) {
         Instant started = Instant.now();
         List<WorldScanResult> results = new ArrayList<>();
         List<Runnable> tasks = new ArrayList<>();
@@ -48,7 +57,7 @@ public final class Scanner {
         int[] total = {0};
 
         for (WorldTarget target : targets) {
-            WorldScanResult world = new WorldScanResult(target);
+            WorldScanResult world = new WorldScanResult(target, problemSamples);
             results.add(world);
             RegionFolderListing listing;
             try {

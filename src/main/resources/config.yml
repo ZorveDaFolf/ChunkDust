@@ -20,13 +20,16 @@ defaults:
   keep-unreadable-chunks: true
   # Blocks around world spawn that are always kept.
   keep-spawn-radius: 256
-  # Always keep everything inside this circle (block coordinates). radius 0 = off.
+  # Always keep everything inside this circle. radius is in blocks, 0 = off.
+  # center is "spawn" (the world spawn) or block coordinates like "100, -250".
   keep-radius:
-    center-x: 0
-    center-z: 0
     radius: 0
-  # Delete everything outside this radius from 0,0 (in blocks). Protections still win. 0 = off.
-  max-radius: 0
+    center: spawn
+  # Delete everything outside this circle, like a Chunky trim. Protections still win.
+  # radius is in blocks, 0 = off. center works like keep-radius.
+  max-radius:
+    radius: 0
+    center: spawn
 
 # Per-world overrides. Any option from "defaults" can be set here.
 worlds:
@@ -67,10 +70,20 @@ protection:
   # If a claim plugin fails to give its claims, don't delete anything.
   abort-if-provider-fails: true
 
-execution:
-  save-worlds-before-scan: true
+scan:
+  # Save the worlds before scanning so the preview sees the latest data. Skipped on Folia,
+  # where the scan uses what autosave last wrote.
+  save-worlds-first: true
   # Threads used to read region files. Scans are disk-bound, so more rarely helps.
-  scan-threads: 2
+  threads: 2
+  # Show a progress bar to the player who started the scan.
+  bossbar: true
+  # PINK, BLUE, RED, GREEN, YELLOW, PURPLE or WHITE
+  bossbar-color: BLUE
+  # Log progress to the console every this many percent. 0 = off.
+  log-progress-every: 10
+
+execution:
   # Restart the server right after a trim is queued.
   restart-after-queue: false
   # "spigot" uses the restart script from spigot.yml, "shutdown" stops the server
@@ -86,7 +99,14 @@ schedule:
   restart: false
 
 reports:
+  # Older reports (and their exports) are deleted once there are more than this.
   keep: 10
+  # How many unreadable chunks a report lists by name. The rest are only counted.
+  problem-samples: 25
+  # Format of /dust report export when none is given: json or csv.
+  default-export-format: json
+  # Timezone for report names and times, like Europe/Berlin. Empty = the server's timezone.
+  timezone: ""
 
 gui:
   sounds: true

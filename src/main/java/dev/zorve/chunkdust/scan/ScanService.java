@@ -5,7 +5,6 @@ import dev.zorve.chunkdust.config.PluginConfig;
 import dev.zorve.chunkdust.report.ReportStore;
 import dev.zorve.chunkdust.util.Tasks;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -83,7 +82,7 @@ public final class ScanService {
             targets.add(WorldTarget.capture(world, config, thresholdOverride));
         }
 
-        String id = reports.uniqueId(Instant.now(), ZoneId.systemDefault());
+        String id = reports.uniqueId(Instant.now(), config.timezone());
         String startedBy = starter instanceof Player p ? p.getName() : "Console";
         UUID playerId = starter instanceof Player p ? p.getUniqueId() : null;
         AtomicBoolean cancelled = new AtomicBoolean();
@@ -92,8 +91,8 @@ public final class ScanService {
 
         BossBar bar = BossBar.bossBar(plugin.messages().get("scan.bossbar",
                         Placeholder.unparsed("done", "0"), Placeholder.unparsed("total", "?")),
-                0f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS);
-        Player barViewer = starter instanceof Player p ? p : null;
+                0f, config.scanBossBarColor(), BossBar.Overlay.PROGRESS);
+        Player barViewer = starter instanceof Player p && config.scanBossBar() ? p : null;
         if (barViewer != null) {
             plugin.tasks().forPlayer(barViewer, () -> barViewer.showBossBar(bar));
         }
@@ -105,7 +104,8 @@ public final class ScanService {
             if (percent == previous || !lastPercent.compareAndSet(previous, percent)) {
                 return;
             }
-            if (percent / 10 != previous / 10 || previous < 0) {
+            int step = config.logProgressEvery();
+            if (step > 0 && (previous < 0 || percent / step != previous / step)) {
                 plugin.getLogger().info("Scan " + id + ": " + percent + "% (" + done + "/" + total + " region files)");
             }
             if (barViewer != null) {
@@ -119,11 +119,12 @@ public final class ScanService {
         };
 
         int threads = config.scanThreads();
+        int problemSamples = config.problemSamples();
         int keepReports = config.reportsToKeep();
         Thread worker = new Thread(() -> {
             ScanResult result;
             try {
-                result = Scanner.run(id, startedBy, targets, threads, listener, cancelled);
+                result = Scanner.run(id, startedBy, targets, threads, problemSamples, listener, cancelled);
             } catch (RuntimeException | Error e) {
                 plugin.getLogger().log(Level.SEVERE, "Scan " + id + " failed", e);
                 result = new ScanResult(id, startedBy, Instant.now(), Instant.now(), ScanResult.State.FAILED, List.of());

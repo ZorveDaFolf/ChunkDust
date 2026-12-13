@@ -8,10 +8,8 @@ package dev.zorve.chunkdust.config;
  * @param deleteUnfinishedChunks delete chunks whose Status isn't full
  * @param keepUnreadableChunks   keep chunks whose data can't be read
  * @param keepSpawnRadius        blocks around world spawn that are always kept (0 = off)
- * @param keepRadiusCenterX      center of the always-keep circle (block x)
- * @param keepRadiusCenterZ      center of the always-keep circle (block z)
- * @param keepRadius             radius of the always-keep circle in blocks (0 = off)
- * @param maxRadius              delete everything further than this from 0,0, in blocks (0 = off)
+ * @param keepRadius             circle that is always kept
+ * @param maxRadius              everything outside this circle is deleted
  */
 public record WorldSettings(
         boolean enabled,
@@ -19,14 +17,12 @@ public record WorldSettings(
         boolean deleteUnfinishedChunks,
         boolean keepUnreadableChunks,
         int keepSpawnRadius,
-        int keepRadiusCenterX,
-        int keepRadiusCenterZ,
-        int keepRadius,
-        int maxRadius) {
+        RadiusSetting keepRadius,
+        RadiusSetting maxRadius) {
 
     /** Same settings with another threshold (used for --threshold overrides). */
     public WorldSettings withThreshold(long ticks) {
         return new WorldSettings(enabled, ticks, deleteUnfinishedChunks, keepUnreadableChunks,
-                keepSpawnRadius, keepRadiusCenterX, keepRadiusCenterZ, keepRadius, maxRadius);
+                keepSpawnRadius, keepRadius, maxRadius);
     }
 }

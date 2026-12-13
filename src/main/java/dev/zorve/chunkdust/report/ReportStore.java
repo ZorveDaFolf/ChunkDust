@@ -246,12 +246,8 @@ public final class ReportStore {
         json.addProperty("deleteUnfinishedChunks", settings.deleteUnfinishedChunks());
         json.addProperty("keepUnreadableChunks", settings.keepUnreadableChunks());
         json.addProperty("keepSpawnRadius", settings.keepSpawnRadius());
-        JsonObject keepRadius = new JsonObject();
-        keepRadius.addProperty("centerX", settings.keepRadiusCenterX());
-        keepRadius.addProperty("centerZ", settings.keepRadiusCenterZ());
-        keepRadius.addProperty("radius", settings.keepRadius());
-        json.add("keepRadius", keepRadius);
-        json.addProperty("maxRadius", settings.maxRadius());
+        json.add("keepRadius", radiusJson(settings.keepRadius()));
+        json.add("maxRadius", radiusJson(settings.maxRadius()));
         return json;
     }
 
@@ -350,5 +346,12 @@ public final class ReportStore {
                 Files.deleteIfExists(temp);
             }
         }
+    }
+
+    private static JsonObject radiusJson(dev.zorve.chunkdust.config.RadiusSetting radius) {
+        JsonObject json = new JsonObject();
+        json.addProperty("radius", radius.radius());
+        json.addProperty("center", radius.centerText());
+        return json;
     }
 }

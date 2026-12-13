@@ -35,14 +35,22 @@ public final class ChunkRules {
     private final WorldSettings settings;
     private final ProtectionIndex protections;
     private final Set<String> keepBlockEntityIds;
+    private final int maxRadius;
+    private final int maxCenterX;
+    private final int maxCenterZ;
 
     /**
      * @param keepBlockEntityIds namespaced ids that keep a chunk, or an empty set to skip that check
+     * @param spawnBlockX        world spawn, for circles centered on "spawn"
      */
-    public ChunkRules(WorldSettings settings, ProtectionIndex protections, Set<String> keepBlockEntityIds) {
+    public ChunkRules(WorldSettings settings, ProtectionIndex protections, Set<String> keepBlockEntityIds,
+                      int spawnBlockX, int spawnBlockZ) {
         this.settings = settings;
         this.protections = protections;
         this.keepBlockEntityIds = Set.copyOf(keepBlockEntityIds);
+        this.maxRadius = settings.maxRadius().radius();
+        this.maxCenterX = settings.maxRadius().resolveX(spawnBlockX);
+        this.maxCenterZ = settings.maxRadius().resolveZ(spawnBlockZ);
     }
 
     /** Whether chunk reads need block entity ids for these rules. */
@@ -68,7 +76,7 @@ public final class ChunkRules {
                 }
             }
         }
-        if (settings.maxRadius() > 0 && !ChunkGeometry.touchesCircle(chunkX, chunkZ, 0, 0, settings.maxRadius())) {
+        if (maxRadius > 0 && !ChunkGeometry.touchesCircle(chunkX, chunkZ, maxCenterX, maxCenterZ, maxRadius)) {
             return OUTSIDE_MAX;
         }
         if (data == null) {
