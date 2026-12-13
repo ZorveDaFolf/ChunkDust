@@ -4,6 +4,8 @@ plugins {
     java
     id("com.gradleup.shadow") version "9.6.1"
     id("xyz.jpenilla.run-paper") version "3.1.0"
+    id("com.modrinth.minotaur") version "2.10.0"
+    id("io.papermc.hangar-publish-plugin") version "0.1.4"
 }
 
 group = "dev.zorve"
@@ -138,4 +140,51 @@ runPaper.folia.registerTask {
     runDirectory(file("run/folia-$testFoliaVersion"))
     javaLauncher = serverLauncher
     jvmArgs("-Xms1G", "-Xmx2G", "-Dcom.mojang.eula.agree=true")
+}
+
+// Publishing. The release workflow runs these after a version tag; see .github/workflows/release.yml.
+// Minecraft versions come from gradle.properties so every site gets the same list.
+val mcVersions = providers.gradleProperty("mcVersions").get().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+val versionString = project.version.toString()
+// 1.2.0 is a release, 1.2.0-beta.1 or 1.2.0-rc.1 a beta, 1.2.0-alpha.1 an alpha
+val releaseKind = versionString.substringAfter('-', "").lowercase().let {
+    when {
+        it.isEmpty() -> "release"
+        "alpha" in it -> "alpha"
+        else -> "beta"
+    }
+}
+val changelogText = providers.gradleProperty("changelog")
+    .map { path -> file(path).takeIf { it.isFile }?.readText()?.trim().orEmpty() }
+    .map { it.ifEmpty { "ChunkDust $versionString" } }
+    .orElse("ChunkDust $versionString")
+
+modrinth {
+    // Token comes from the MODRINTH_TOKEN environment variable.
+    projectId = "chunkdust"
+    versionNumber = versionString
+    versionName = "ChunkDust $versionString"
+    versionType = releaseKind
+    uploadFile.set(tasks.shadowJar)
+    gameVersions.addAll(mcVersions)
+    loaders.addAll("paper", "purpur", "folia")
+    changelog = changelogText
+    // gradlew modrinth -PpublishDryRun prints what would be uploaded without uploading
+    debugMode = providers.gradleProperty("publishDryRun").isPresent
+}
+
+hangarPublish {
+    publications.register("plugin") {
+        version = versionString
+        id = "ChunkDust"
+        channel = if (releaseKind == "release") "Release" else "Beta"
+        changelog = changelogText
+        apiKey = providers.environmentVariable("HANGAR_API_KEY")
+        platforms {
+            paper {
+                jar = tasks.shadowJar.flatMap { it.archiveFile }
+                platformVersions = mcVersions
+            }
+        }
+    }
 }

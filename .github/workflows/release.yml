@@ -10,6 +10,14 @@ on:
 permissions:
   contents: write
 
+# Uploads to a site only run once its token is set up as a repository secret:
+#   MODRINTH_TOKEN, HANGAR_API_KEY, CURSEFORGE_TOKEN (plus the CURSEFORGE_PROJECT_ID variable)
+env:
+  MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+  HANGAR_API_KEY: ${{ secrets.HANGAR_API_KEY }}
+  CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+  CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -45,3 +53,26 @@ jobs:
             --title "ChunkDust $VERSION" \
             --generate-notes \
             $PRERELEASE
+
+      - name: Save release notes as changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$GITHUB_REF_NAME" --json body -q .body > build/changelog.md
+
+      - name: Publish to Modrinth
+        if: env.MODRINTH_TOKEN != ''
+        run: ./gradlew modrinth -PreleaseVersion=${{ steps.version.outputs.version }} -Pchangelog=build/changelog.md --console=plain
+
+      - name: Publish to Hangar
+        if: env.HANGAR_API_KEY != ''
+        run: ./gradlew publishPluginPublicationToHangar -PreleaseVersion=${{ steps.version.outputs.version }} -Pchangelog=build/changelog.md --console=plain
+
+      - name: Publish to CurseForge
+        if: env.CURSEFORGE_TOKEN != '' && env.CURSEFORGE_PROJECT_ID != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          export JAR="build/libs/ChunkDust-$VERSION.jar"
+          export MC_VERSIONS="$(grep '^mcVersions=' gradle.properties | cut -d= -f2)"
+          export CHANGELOG_FILE=build/changelog.md
+          python3 .github/scripts/curseforge_upload.py
