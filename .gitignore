@@ -1,0 +1,61 @@
+# Private dev notes and local tool settings
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.mcp.json
+
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+local.properties
+.kotlin/
+
+# Test server from run-paper
+run/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+/out/
+
+# VS Code (keep shared settings if any get added on purpose)
+.vscode/*
+!.vscode/extensions.json
+
+# Eclipse / VS Code Java extension
+.classpath
+.project
+.settings/
+/bin/
+.factorypath
+
+# Java
+*.class
+*.log
+hs_err_pid*
+replay_pid*
+
+# Minecraft test data at the repo root (test fixtures under src/ are kept)
+/world*/
+/backups/
+/reports/
+/logs/
+/crash-reports/
+
+# Secrets and local config
+.env
+.env.*
+*.keystore
+*.jks
+*.pem
+*.key
+gradle-local.properties
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
