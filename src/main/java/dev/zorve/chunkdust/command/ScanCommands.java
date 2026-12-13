@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import dev.zorve.chunkdust.ChunkDustPlugin;
 import dev.zorve.chunkdust.config.PluginConfig;
 import dev.zorve.chunkdust.message.Messages;
+import dev.zorve.chunkdust.protection.ProtectionRegistry;
 import dev.zorve.chunkdust.region.RegionFile;
 import dev.zorve.chunkdust.report.ChunkExport;
 import dev.zorve.chunkdust.report.ReportStore;
@@ -86,7 +87,21 @@ final class ScanCommands {
         msg().send(sender, "scan.started",
                 Placeholder.unparsed("worlds", names),
                 Placeholder.unparsed("threshold", thresholdLabel));
+        announceClaimPlugins(sender, config);
         startScan(sender, worlds, threshold, result -> announce(sender, result));
+    }
+
+    /** Says which claim plugins the scan will use, and which ones only left files behind. */
+    private void announceClaimPlugins(CommandSender sender, PluginConfig config) {
+        ProtectionRegistry.Detected detected = plugin.protectionService().registry().detect(config.protection());
+        if (detected.running().isEmpty()) {
+            msg().send(sender, "scan.claims-none");
+        } else {
+            msg().send(sender, "scan.claims", Placeholder.unparsed("plugins", String.join(", ", detected.running())));
+        }
+        for (String name : detected.ignored()) {
+            msg().send(sender, "scan.claims-ignored", Placeholder.unparsed("plugin", name));
+        }
     }
 
     /**

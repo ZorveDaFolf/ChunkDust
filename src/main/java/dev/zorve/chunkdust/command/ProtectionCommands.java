@@ -205,7 +205,7 @@ final class ProtectionCommands {
                         Placeholder.unparsed("version", String.valueOf(status.pluginVersion())));
                 case DISABLED, ERROR -> msg.get("providers.details-version",
                         Placeholder.unparsed("version", String.valueOf(status.pluginVersion())));
-                case NOT_INSTALLED -> Component.empty();
+                case NOT_INSTALLED, FILES_ONLY -> Component.empty();
             };
             msg.send(sender, "providers.line",
                     Placeholder.unparsed("name", status.spec().name()),

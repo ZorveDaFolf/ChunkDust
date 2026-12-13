@@ -79,9 +79,9 @@ A chunk is never deleted while any of these covers it:
 - **Claims and regions** from GriefDefender, GriefPrevention and WorldGuard, plus a few chunks of padding around each one.
 - **Player points:** the area around every player's last logout position and respawn point (bed, respawn anchor or `/spawnpoint`), offline players included. For players who are online, their current position counts.
 
-Scan reports list how many chunks each of these kept, and `/dust check` names the claim, zone or player point that covers your chunk. Run `/dust providers` to see which claim plugins were found and how many areas each one protects.
+Scan reports list how many chunks each of these kept, and `/dust check` names the claim, zone or player point that covers your chunk. Every scan starts by saying which claim plugins it found. Run `/dust providers` to see them all and how many areas each one protects.
 
-If a claim plugin, `zones.yml` or the player data can't be read, the scan stops and nothing is deleted. The same goes for a claim plugin that's installed but didn't start. Things you should know about but that don't stop a scan, like a claim plugin you turned off in the config or a protected zone in a world that isn't loaded, show up as warnings in the scan report and in `/dust check`.
+If a claim plugin, `zones.yml` or the player data can't be read, the scan stops and nothing is deleted. The same goes for a claim plugin that's installed but didn't start. Things you should know about but that don't stop a scan, like a claim plugin you turned off in the config, a claim plugin folder left in `plugins/` without the plugin running, or a protected zone in a world that isn't loaded, show up as warnings in the scan report and in `/dust check`.
 
 ---
 
@@ -188,7 +188,8 @@ Trims from the menu need a shift-click to confirm.
 - **`InhabitedTime` isn't a build detector.** It counts how long players were nearby, not what they built. A base nobody visits much can have a low value. Use claims, `/dust protect` or padding for anything that matters, and always read the scan first.
 - **Expect a ring of kept chunks** around places people went. Players raise `InhabitedTime` for chunks around them, not just the one they stand in.
 - **Deleted chunks regenerate from the seed.** If you changed the world generator or updated Minecraft since they were made, the new terrain may not line up with the old.
-- **If a claim plugin fails to load its claims, nothing gets deleted.** ChunkDust never treats an error as "nothing is protected". That includes a claim plugin that's installed but failed to start, and a leftover `plugins/<Plugin>` folder whose plugin isn't loaded (its jar may have failed to load). If you removed a claim plugin for good, delete its folder or set `enabled: false` for it under `protection.providers`.
+- **If a claim plugin fails to load its claims, nothing gets deleted.** ChunkDust never treats an error as "nothing is protected". That includes a claim plugin that's installed but failed to start.
+- **Removed a claim plugin but kept its folder?** ChunkDust sees the `plugins/<Plugin>` folder, says the plugin was found in the files but isn't running, and ignores it. Its claims aren't protected then. If you expected it to run, check the startup log: a jar that failed to load looks the same.
 - **GriefDefender has to manage every scanned world.** If GriefDefender has no claim data for a world (for example because claims are turned off there), scans stop. Set `protection.providers.griefdefender.enabled: false` only if you protect those areas another way.
 - **Lands, Towny, HuskClaims, Residence and PlotSquared can't be read yet.** If one of them is installed, scans stop with an error until you set `enabled: false` for it under `protection.providers`. Only do that if you protect those areas another way, for example with `/dust protect`.
 - **Edited `zones.yml` by hand?** Run `/dust reload`. If the file has a mistake (including a zone listed twice, or an empty file), scans stop until it's fixed, so a typo never removes a zone's protection.

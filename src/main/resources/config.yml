@@ -66,8 +66,9 @@ protection:
   # Claim and region plugins. Installed ones are picked up on their own; check with /dust providers.
   # Set enabled: false to ignore a plugin (its areas are NOT protected then, and scan reports
   # warn about it while it's installed).
-  # A plugin that's installed but failed to start, or a plugins/<Plugin> folder left behind
-  # without the plugin, stops scans until it's fixed or set to enabled: false here.
+  # A plugin that's installed but failed to start stops scans until it's fixed or set to
+  # enabled: false here. A plugins/<Plugin> folder left behind without the plugin is ignored,
+  # with a warning in every scan.
   # Lands, Towny, HuskClaims, Residence and PlotSquared can't be read yet. If one of them is
   # installed, scans stop with an error until you set enabled: false for it here.
   providers:

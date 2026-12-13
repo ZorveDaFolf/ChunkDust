@@ -248,24 +248,48 @@ class ProtectionRegistryTest {
     }
 
     @Test
-    void leftoverDataFolderWithoutThePluginIsAnError() {
+    void leftoverDataFolderWithoutThePluginIsIgnoredWithANotice() {
         ProtectionRegistry registry = new ProtectionRegistry(List.of(ALPHA, BETA),
                 lookup(Map.of(), Set.of(), Set.of("AlphaClaims")), spec -> {
                     throw new AssertionError("nothing is loaded");
                 });
         ProtectionRegistry.ClaimSnapshot result = registry.snapshot(List.of(), settings(true, Map.of()), NOW, true);
-        assertEquals(1, result.failures().size());
-        String message = result.failures().getFirst().describe();
-        assertTrue(message.contains("plugins/AlphaClaims exists"), message);
-        assertEquals(ProviderStatus.State.ERROR, result.statuses().get(0).state());
+        assertTrue(result.failures().isEmpty(), "a leftover folder never stops a scan");
+        assertTrue(result.sources().isEmpty());
+        assertEquals(1, result.notices().size());
+        String notice = result.notices().getFirst();
+        assertTrue(notice.contains("Alpha was found in the plugin files (plugins/AlphaClaims)"), notice);
+        assertTrue(notice.contains("ignored"), notice);
+        assertEquals(ProviderStatus.State.FILES_ONLY, result.statuses().get(0).state());
         assertEquals(ProviderStatus.State.NOT_INSTALLED, result.statuses().get(1).state(), "no folder, no plugin");
 
-        // Turned off in config: fine, and no notice since it isn't installed.
-        ProtectionRegistry.ClaimSnapshot off = registry.snapshot(List.of(),
-                settings(true, Map.of("alpha", new ProtectionSettings.Provider(false, 1))), NOW, true);
-        assertTrue(off.failures().isEmpty());
-        assertTrue(off.notices().isEmpty());
-        assertEquals(ProviderStatus.State.DISABLED, off.statuses().getFirst().state());
+        ProtectionRegistry.Detected detected = registry.detect(settings(true, Map.of()));
+        assertEquals(List.of(), detected.running());
+        assertEquals(List.of("Alpha"), detected.ignored());
+
+        // Turned off in config: no notice at all.
+        ProtectionSettings off = settings(true, Map.of("alpha", new ProtectionSettings.Provider(false, 1)));
+        ProtectionRegistry.ClaimSnapshot offResult = registry.snapshot(List.of(), off, NOW, true);
+        assertTrue(offResult.failures().isEmpty());
+        assertTrue(offResult.notices().isEmpty());
+        assertEquals(ProviderStatus.State.DISABLED, offResult.statuses().getFirst().state());
+        assertEquals(List.of(), registry.detect(off).ignored());
+    }
+
+    @Test
+    void detectListsRunningPluginsTurnedOnInConfig() {
+        ProtectionRegistry registry = new ProtectionRegistry(List.of(ALPHA, BETA, GAMMA),
+                lookup(Map.of("AlphaClaims", "2.0", "BetaRegions", "7.1"), Set.of("BetaRegions"), Set.of()),
+                spec -> {
+                    throw new AssertionError("detect never loads providers");
+                });
+        ProtectionRegistry.Detected detected = registry.detect(settings(true, Map.of()));
+        assertEquals(List.of("Alpha"), detected.running(), "Beta is installed but not enabled");
+        assertEquals(List.of(), detected.ignored());
+
+        ProtectionRegistry.Detected off = registry.detect(
+                settings(true, Map.of("alpha", new ProtectionSettings.Provider(false, 1))));
+        assertEquals(List.of(), off.running());
     }
 
     @Test
@@ -277,8 +301,9 @@ class ProtectionRegistryTest {
                     throw new AssertionError("nothing is loaded");
                 });
         ProtectionRegistry.ClaimSnapshot result = registry.snapshot(List.of(), settings(true, Map.of()), NOW, true);
-        assertEquals(1, result.failures().size());
-        assertTrue(result.failures().getFirst().describe().contains("plugins/GriefPreventionData"));
+        assertTrue(result.failures().isEmpty());
+        assertEquals(ProviderStatus.State.FILES_ONLY, result.statuses().getFirst().state());
+        assertTrue(result.notices().getFirst().contains("plugins/GriefPreventionData"), result.notices().getFirst());
     }
 
     @Test

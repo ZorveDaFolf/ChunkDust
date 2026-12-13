@@ -21,9 +21,13 @@ public record ProviderStatus(ProviderSpec spec, State state, String pluginVersio
         /** The server doesn't know the plugin and there's no data folder of it either. */
         NOT_INSTALLED,
         /**
+         * Its data folder exists but the plugin isn't loaded (removed, or its jar failed to load). Ignored:
+         * its areas aren't protected and every scan warns about it.
+         */
+        FILES_ONLY,
+        /**
          * Turned on, but its areas couldn't be read: the plugin is installed but not enabled (it failed to
-         * start), its data folder exists without the plugin being loaded (its jar failed to load), ChunkDust
-         * can't read that plugin yet, or reading it threw.
+         * start), ChunkDust can't read that plugin yet, or reading it threw.
          */
         ERROR
     }

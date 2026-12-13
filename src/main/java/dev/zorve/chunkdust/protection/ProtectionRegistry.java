@@ -22,9 +22,10 @@ import org.bukkit.plugin.Plugin;
  * an incompatible plugin version) turns that provider into {@link ProviderStatus.State#ERROR}.
  *
  * <p>A plugin only counts as {@link ProviderStatus.State#NOT_INSTALLED} when the server has never heard of
- * it and it left no data folder behind. A plugin that's installed but not enabled (it failed to start,
- * couldn't reach its database, was disabled by hand) or whose data folder exists without the plugin being
- * loaded (its jar failed to load) is an error: its claims are probably real, they just can't be read.
+ * it and it left no data folder behind. A data folder without the plugin being loaded is
+ * {@link ProviderStatus.State#FILES_ONLY}: it's ignored and every scan warns about it. A plugin that's
+ * installed but not enabled (it failed to start, couldn't reach its database, was disabled by hand) is an
+ * error: its claims are probably real, they just can't be read.
  */
 public final class ProtectionRegistry {
 
@@ -153,22 +154,24 @@ public final class ProtectionRegistry {
                 list.add(new ProviderStatus(spec, ProviderStatus.State.NOT_INSTALLED, null, 0, padding, null, null));
                 continue;
             }
-            String version = installed ? lookup.version(spec.pluginName()) : null;
-            if (!config.enabled()) {
-                if (installed) {
-                    notices.add(spec.name() + " is installed but turned off in config.yml (protection.providers."
-                            + spec.id() + "), so its claims are NOT protected");
+            if (!installed) {
+                if (config.enabled()) {
+                    notices.add(filesOnlyNotice(spec, folder));
+                    list.add(new ProviderStatus(spec, ProviderStatus.State.FILES_ONLY, null, 0, padding, null, null));
+                } else {
+                    list.add(new ProviderStatus(spec, ProviderStatus.State.DISABLED, null, 0, padding, null, null));
                 }
+                continue;
+            }
+            String version = lookup.version(spec.pluginName());
+            if (!config.enabled()) {
+                notices.add(spec.name() + " is installed but turned off in config.yml (protection.providers."
+                        + spec.id() + "), so its claims are NOT protected");
                 list.add(new ProviderStatus(spec, ProviderStatus.State.DISABLED, version, 0, padding, null, null));
                 continue;
             }
             Failure failure;
-            if (!installed) {
-                failure = new Failure(spec, "plugins/" + folder + " exists but " + spec.name() + " isn't loaded"
-                        + " (its jar may have failed to load, check the startup log), so its claims can't be read."
-                        + " If you removed " + spec.name() + " for good, delete that folder or set"
-                        + " protection.providers." + spec.id() + ".enabled: false.", null);
-            } else if (!lookup.isEnabled(spec.pluginName())) {
+            if (!lookup.isEnabled(spec.pluginName())) {
                 failure = new Failure(spec, spec.name() + " is installed but not enabled (it may have failed to"
                         + " start, check the startup log), so its claims can't be read.", null);
             } else if (!spec.supported()) {
@@ -193,6 +196,43 @@ public final class ProtectionRegistry {
             statuses = List.copyOf(list);
         }
         return new ClaimSnapshot(sources, failures, notices, list);
+    }
+
+    static String filesOnlyNotice(ProviderSpec spec, String folder) {
+        return spec.name() + " was found in the plugin files (plugins/" + folder + ") but isn't running,"
+                + " so it's ignored and its claims are NOT protected. If it should be running, check the"
+                + " startup log.";
+    }
+
+    /**
+     * Which claim plugins a scan would use, without reading any claims. Cheap enough for any thread.
+     *
+     * @param running plugins that are loaded, enabled and turned on in config.yml
+     * @param ignored plugins that only left a data folder behind (see {@link ProviderStatus.State#FILES_ONLY})
+     */
+    public record Detected(List<String> running, List<String> ignored) {
+        public Detected {
+            running = List.copyOf(running);
+            ignored = List.copyOf(ignored);
+        }
+    }
+
+    public Detected detect(ProtectionSettings settings) {
+        List<String> running = new ArrayList<>();
+        List<String> ignored = new ArrayList<>();
+        for (ProviderSpec spec : specs) {
+            if (!settings.provider(spec.id()).enabled()) {
+                continue;
+            }
+            if (lookup.isInstalled(spec.pluginName())) {
+                if (lookup.isEnabled(spec.pluginName())) {
+                    running.add(spec.name());
+                }
+            } else if (leftoverFolder(spec) != null) {
+                ignored.add(spec.name());
+            }
+        }
+        return new Detected(running, ignored);
     }
 
     /** A data folder of the plugin that exists although the plugin isn't loaded, or null. */
