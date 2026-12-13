@@ -1,14 +1,21 @@
 package dev.zorve.chunkdust;
 
 import dev.zorve.chunkdust.command.DustCommand;
+import dev.zorve.chunkdust.config.PluginConfig;
 import dev.zorve.chunkdust.message.Messages;
+import dev.zorve.chunkdust.report.ReportStore;
+import dev.zorve.chunkdust.scan.ScanService;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.nio.file.Path;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class ChunkDustPlugin extends JavaPlugin {
 
     private Messages messages;
+    private PluginConfig pluginConfig;
+    private ReportStore reportStore;
+    private ScanService scanService;
 
     @Override
     public void onLoad() {
@@ -29,6 +36,9 @@ public final class ChunkDustPlugin extends JavaPlugin {
         saveDefaultConfig();
         messages = new Messages(this);
         messages.load();
+        loadPluginConfig();
+        reportStore = new ReportStore(reportsFolder());
+        scanService = new ScanService(this, reportStore);
 
         DustCommand command = new DustCommand(this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
@@ -37,16 +47,49 @@ public final class ChunkDustPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (scanService != null) {
+            scanService.shutdown();
+        }
         // Phase 3: refresh the protection snapshot of a pending job here.
     }
 
-    /** Reloads config.yml and messages.yml. */
-    public void reloadAll() {
+    /**
+     * Reloads config.yml and messages.yml.
+     *
+     * @return how many config problems were found (each one is logged)
+     */
+    public int reloadAll() {
         reloadConfig();
         messages.load();
+        return loadPluginConfig();
+    }
+
+    private int loadPluginConfig() {
+        int[] warnings = {0};
+        pluginConfig = PluginConfig.load(getConfig(), warning -> {
+            warnings[0]++;
+            getLogger().warning("config.yml: " + warning);
+        });
+        return warnings[0];
     }
 
     public Messages messages() {
         return messages;
+    }
+
+    public PluginConfig pluginConfig() {
+        return pluginConfig;
+    }
+
+    public ReportStore reportStore() {
+        return reportStore;
+    }
+
+    public ScanService scanService() {
+        return scanService;
+    }
+
+    public Path reportsFolder() {
+        return getDataFolder().toPath().resolve("reports");
     }
 }

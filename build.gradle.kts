@@ -7,7 +7,8 @@ plugins {
 }
 
 group = "dev.zorve"
-version = "0.1.0-SNAPSHOT"
+// Release builds pass the version from the git tag: gradlew build -PreleaseVersion=0.1.0
+version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
 description = "Trims unused chunks by InhabitedTime, with claim protection and backups"
 
 // Oldest Minecraft line we compile against. Compiling against the oldest supported API
@@ -23,7 +24,12 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:$paperApiVersion")
+    // Shipped by the server itself (vanilla uses it for LZ4 region compression), so never shade it.
+    // Same net.jpountz package in every version we support.
+    compileOnly("at.yawk.lz4:lz4-java:1.8.1")
 
+    testImplementation("io.papermc.paper:paper-api:$paperApiVersion")
+    testImplementation("at.yawk.lz4:lz4-java:1.8.1")
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

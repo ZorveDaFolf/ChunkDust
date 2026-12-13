@@ -11,7 +11,8 @@ ChunkDust reads each chunk's `InhabitedTime` (how long players have been near it
 ## Features
 
 - Deletes unused chunks by `InhabitedTime`, from inside the server. No stopping the server by hand.
-- Everything in one jar. No MCA Selector, no external programs, nothing extra to download. ChunkDust reads and rewrites the region files itself.
+- Optional extra rules per world: how long ago a chunk was last visited, which Minecraft version last saved it, its generation status, distance from spawn and more.
+- Keeps chunks with things worth keeping, like named or tamed mobs, villagers, item frames and armor stands (optional).
 - Keeps claimed land safe: GriefDefender, GriefPrevention, WorldGuard, Lands, Towny, HuskClaims, Residence and PlotSquared.
 - Built-in protections too: spawn radius, manual zones, force-loaded chunks, player logout and respawn points.
 - Dry-run scans with a full report of what would be deleted and why each kept chunk was kept.
@@ -34,9 +35,8 @@ Trims run at startup because the server keeps region files open while worlds are
 
 ## Requirements
 
-- Paper or a Paper fork (Purpur, Leaf). Folia isn't supported.
 - Minecraft 1.20.6, 1.21.x or 26.x.
-- Java 21 or newer.
+- Paper or a Paper fork (Purpur, Leaf and so on), or Folia.
 - Claim plugins are optional. ChunkDust picks up whichever ones are installed.
 
 ---
@@ -169,6 +169,6 @@ On Windows use `gradlew.bat build`. The jar ends up in `build/libs/`.
 
 ---
 
-## Reporting issues
+## Help and bug reports
 
-Open an issue on GitHub with your server software and version, the ChunkDust version, your claim plugins and the relevant part of the console log. If a trim went wrong, include the report from `plugins/ChunkDust/reports/`.
+Join the [Discord server](https://discord.gg/EDAdhD2W7Y) for help or to report a bug. Mention your server software and version, the ChunkDust version, your claim plugins and the relevant part of the console log. If a trim went wrong, include the report from `plugins/ChunkDust/reports/`.
