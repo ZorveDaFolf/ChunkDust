@@ -248,6 +248,15 @@ class ChunkNbtReaderTest {
         }
 
         @Test
+        void lowercaseStatusFrom26point4IsRead() throws IOException {
+            byte[] nbt = TestChunks.modernSpec(0, 0, 0, null, DATA_VERSION_1_21_1)
+                    .extra("status", NbtWriter.ofString("minecraft:features")).toBytes();
+            ChunkData data = read(nbt, false);
+            assertEquals("features", data.statusPath());
+            assertFalse(data.isFullyGenerated());
+        }
+
+        @Test
         void statusOfTheWrongTypeIsTreatedAsMissing() throws IOException {
             byte[] nbt = TestChunks.modernSpec(0, 0, 0, null, DATA_VERSION_1_21_1)
                     .extra("Status", NbtWriter.ofInt(5)).toBytes();

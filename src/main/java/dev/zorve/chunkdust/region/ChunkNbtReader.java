@@ -58,7 +58,8 @@ public final class ChunkNbtReader {
                         nbt.skipPayload(type, depth);
                     }
                 }
-                case "Status" -> {
+                // 26.4 renamed the root "Status" to "status"; older chunks keep the capital S.
+                case "Status", "status" -> {
                     if (type == NbtInput.STRING) {
                         fields.status = nbt.readString();
                     } else {
