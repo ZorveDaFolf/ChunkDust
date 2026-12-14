@@ -31,7 +31,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /** /dust scan, /dust report and /dust radius. All run on the main thread. */
-final class ScanCommands {
+public final class ScanCommands {
 
     private final ChunkDustPlugin plugin;
 
@@ -204,7 +204,7 @@ final class ScanCommands {
         }
     }
 
-    void export(CommandSender sender, String id, String format) {
+    public void export(CommandSender sender, String id, String format) {
         ScanResult last = plugin.scanService().lastResult();
         if (last == null || (id != null && !id.equals(last.id()))) {
             msg().send(sender, "report.export-unavailable");

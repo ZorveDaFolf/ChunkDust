@@ -1,6 +1,7 @@
 package dev.zorve.chunkdust.util;
 
 import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -13,6 +14,7 @@ import org.bukkit.plugin.Plugin;
  * <ul>
  *   <li>{@link #global}: world-wide state such as force-loaded chunks and spawn location</li>
  *   <li>{@link #forPlayer}: anything touching a player (messages, boss bars, location, menus)</li>
+ *   <li>{@link #forChunk}: blocks and chunk data at one place in a world</li>
  *   <li>{@link #async}: file and disk work</li>
  * </ul>
  */
@@ -58,6 +60,11 @@ public final class Tasks {
     /** Runs on the thread that owns the player. Skipped if the player has left. */
     public void forPlayer(Player player, Runnable task) {
         player.getScheduler().execute(plugin, task, null, 1L);
+    }
+
+    /** Runs on the region that owns the chunk (the main thread on Paper), on the next tick. */
+    public void forChunk(World world, int chunkX, int chunkZ, Runnable task) {
+        Bukkit.getRegionScheduler().execute(plugin, world, chunkX, chunkZ, task);
     }
 
     /** Runs where it's safe to talk to this sender: the player's own thread, or the global region. */

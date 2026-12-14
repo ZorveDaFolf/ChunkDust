@@ -27,10 +27,10 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /** /dust protect ... and /dust providers. */
-final class ProtectionCommands {
+public final class ProtectionCommands {
 
     /** Radius of /dust protect here when none is given, in chunks. */
-    static final int DEFAULT_HERE_RADIUS = 2;
+    public static final int DEFAULT_HERE_RADIUS = 2;
 
     private final ChunkDustPlugin plugin;
 
@@ -46,7 +46,7 @@ final class ProtectionCommands {
      * Tells the sender why a scan or check couldn't run. {@code context} is "scan" or "check": a protection
      * failure uses {@code <context>.protection-failed}, anything else {@code <context>.failed}.
      */
-    static void sendFailure(ChunkDustPlugin plugin, CommandSender sender, String context, Throwable error) {
+    public static void sendFailure(ChunkDustPlugin plugin, CommandSender sender, String context, Throwable error) {
         Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
         Messages msg = plugin.messages();
         if (cause instanceof ProtectionException protection) {
@@ -66,8 +66,7 @@ final class ProtectionCommands {
     void here(Player player, String name, int radius) {
         Location location = player.getLocation();
         World world = location.getWorld();
-        ChunkRect area = ChunkRect.around(world.getUID(), world.getName(), location.getBlockX() >> 4,
-                location.getBlockZ() >> 4, radius, SourceSnapshot.ZONES, name);
+        ChunkRect area = zoneAround(world, location.getBlockX() >> 4, location.getBlockZ() >> 4, radius, name);
         add(player, name, world, area);
     }
 
@@ -91,10 +90,24 @@ final class ProtectionCommands {
                 ChunkRect.ofBlocks(world.getUID(), world.getName(), x1, z1, x2, z2, SourceSnapshot.ZONES, name));
     }
 
-    private void add(CommandSender sender, String name, World world, ChunkRect area) {
+    /**
+     * The square of zone chunks {@code /dust protect here} and the menu's "Add zone here" protect:
+     * {@code radius} chunks around a center chunk.
+     */
+    public static ChunkRect zoneAround(World world, int centerChunkX, int centerChunkZ, int radius, String name) {
+        return ChunkRect.around(world.getUID(), world.getName(), centerChunkX, centerChunkZ, radius,
+                SourceSnapshot.ZONES, name);
+    }
+
+    /**
+     * Adds a zone and tells the sender how it went (same messages as the commands).
+     *
+     * @return whether the zone was added
+     */
+    public boolean add(CommandSender sender, String name, World world, ChunkRect area) {
         if (!Zone.isValidName(name)) {
             msg().send(sender, "protect.invalid-name");
-            return;
+            return false;
         }
         ZoneStore zones = plugin.protectionService().zones();
         String createdBy = sender instanceof Player p ? p.getName() : "Console";
@@ -104,38 +117,45 @@ final class ProtectionCommands {
             zones.add(zone);
         } catch (IllegalArgumentException e) {
             msg().send(sender, "protect.exists", Placeholder.unparsed("name", name));
-            return;
+            return false;
         } catch (IllegalStateException e) {
             msg().send(sender, "protect.store-broken", Placeholder.unparsed("error", String.valueOf(e.getMessage())));
-            return;
+            return false;
         } catch (IOException e) {
             plugin.getLogger().log(Level.SEVERE, "Couldn't save zones.yml", e);
             msg().send(sender, "protect.save-failed", Placeholder.unparsed("error", String.valueOf(e.getMessage())));
-            return;
+            return false;
         }
         msg().send(sender, "protect.added", zonePlaceholders(zone));
+        return true;
     }
 
     // ---- /dust protect remove <name> ----
 
-    void remove(CommandSender sender, String name) {
+    /**
+     * Removes a zone and tells the sender how it went (same messages as the command).
+     *
+     * @return whether a zone was removed
+     */
+    public boolean remove(CommandSender sender, String name) {
         ZoneStore zones = plugin.protectionService().zones();
         Optional<Zone> removed;
         try {
             removed = zones.remove(name);
         } catch (IllegalStateException e) {
             msg().send(sender, "protect.store-broken", Placeholder.unparsed("error", String.valueOf(e.getMessage())));
-            return;
+            return false;
         } catch (IOException e) {
             plugin.getLogger().log(Level.SEVERE, "Couldn't save zones.yml", e);
             msg().send(sender, "protect.save-failed", Placeholder.unparsed("error", String.valueOf(e.getMessage())));
-            return;
+            return false;
         }
         if (removed.isEmpty()) {
             msg().send(sender, "protect.not-found", Placeholder.unparsed("name", name));
-        } else {
-            msg().send(sender, "protect.removed", Placeholder.unparsed("name", removed.get().name()));
+            return false;
         }
+        msg().send(sender, "protect.removed", Placeholder.unparsed("name", removed.get().name()));
+        return true;
     }
 
     // ---- /dust protect list ----

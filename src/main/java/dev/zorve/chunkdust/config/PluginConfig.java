@@ -47,6 +47,7 @@ public final class PluginConfig {
     private final int problemSamples;
     private final String defaultExportFormat;
     private final ZoneId timezone;
+    private final boolean guiSounds;
 
     private PluginConfig(FileConfiguration config, Consumer<String> warn) {
         this.warn = warn;
@@ -79,6 +80,7 @@ public final class PluginConfig {
         this.problemSamples = clamp(config.getInt("reports.problem-samples", 25), 0, 10_000, "reports.problem-samples");
         this.defaultExportFormat = exportFormat(config.getString("reports.default-export-format", "json"));
         this.timezone = zone(config.getString("reports.timezone", ""));
+        this.guiSounds = config.getBoolean("gui.sounds", true);
     }
 
     public static PluginConfig load(FileConfiguration config, Consumer<String> warn) {
@@ -165,6 +167,11 @@ public final class PluginConfig {
 
     public ZoneId timezone() {
         return timezone;
+    }
+
+    /** Menu click sounds. */
+    public boolean guiSounds() {
+        return guiSounds;
     }
 
     private ProtectionSettings readProtection(FileConfiguration config) {

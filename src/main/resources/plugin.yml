@@ -41,6 +41,7 @@ permissions:
       chunkdust.settings: true
       chunkdust.reload: true
       chunkdust.notify: true
+      chunkdust.restart: true
   chunkdust.gui:
     description: Open the menu
     default: op
@@ -99,6 +100,9 @@ permissions:
     default: op
   chunkdust.reload:
     description: Reload the config and messages
+    default: op
+  chunkdust.restart:
+    description: Restart the server from the menu after queueing a trim
     default: op
   chunkdust.notify:
     description: Get told when a scan finishes or a trim is queued, cancelled or done

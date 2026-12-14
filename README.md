@@ -138,6 +138,7 @@ All permissions default to op. `chunkdust.admin` gives everything.
 | `chunkdust.protect.remove` | `/dust protect remove` |
 | `chunkdust.protect.teleport` | Teleporting to zones from the menu |
 | `chunkdust.settings` | Changing settings from the menu |
+| `chunkdust.restart` | The "Restart now" button after queueing a trim from the menu |
 | `chunkdust.reload` | `/dust reload` |
 | `chunkdust.notify` | Getting told when a scan finishes or a trim is queued, cancelled or done |
 
@@ -147,11 +148,17 @@ All permissions default to op. `chunkdust.admin` gives everything.
 
 `/dust` opens a menu with everything the commands can do:
 
-- **Scan** and **Trim** walk you through it step by step: pick worlds, pick a threshold, look at the preview, confirm.
-- **Check this chunk** shows the chunk you're in, its time and what protects it.
-- **Protections**, **Providers**, **Settings** and **History** each have their own page.
+- **Scan** and **Trim** walk you through it step by step: pick worlds, pick a threshold, look at the preview, confirm. The bar at the top shows where you are, and you can click a finished step to go back to it. The scan keeps running if you close the menu, with a boss bar showing progress.
+- **Worlds** lists every loaded world. Click one to change its settings: whether it's on, its threshold, the spawn, keep and max radius, and what happens to unfinished or unreadable chunks. Values a world doesn't set itself say "(default)". Shift-right-click puts a setting back to the default.
+- **Check this chunk** shows the chunk you're in, its time and everything that protects it.
+- **Protections** lists your zones (click to teleport, shift-right-click to delete) and adds new ones around you. It can also show the built-in protections.
+- **Providers** shows each claim plugin's state and area count. You can turn plugins on or off and change their padding there.
+- **Settings** has the options that apply to every world.
+- **Pending job**, **Last scan** and **History** show what's queued and past reports.
 
-Trims from the menu need a shift-click to confirm.
+Numbers all work the same way: left-click adds, right-click subtracts, hold shift for bigger steps, and press Q over a setting to type a value in chat. Changes are saved to `config.yml` right away, comments included.
+
+Trims from the menu need a shift-click to confirm. A button you don't have permission for stays visible as gray glass that names the permission.
 
 ---
 

@@ -42,7 +42,16 @@ public final class ScanService {
     private record LastSnapshot(String scanId, ProtectionSnapshot snapshot) {
     }
 
-    private record Running(String id, AtomicBoolean cancelled, CompletableFuture<ScanResult> future) {
+    private record Running(String id, AtomicBoolean cancelled, CompletableFuture<ScanResult> future,
+                           Instant startedAt, AtomicInteger done, AtomicInteger total) {
+    }
+
+    /**
+     * How far the running scan is.
+     *
+     * @param total region files to read, 0 while the protection snapshot is still being taken
+     */
+    public record Progress(String scanId, Instant startedAt, int done, int total) {
     }
 
     public ScanService(ChunkDustPlugin plugin, ReportStore reports) {
@@ -52,6 +61,19 @@ public final class ScanService {
 
     public boolean isRunning() {
         return running != null;
+    }
+
+    /** Progress of the running scan, or null if none is running. */
+    public Progress progress() {
+        Running current = running;
+        return current == null ? null
+                : new Progress(current.id(), current.startedAt(), current.done().get(), current.total().get());
+    }
+
+    /** The protection snapshot of the latest finished scan of this server session, or null. */
+    public ProtectionSnapshot lastSnapshot() {
+        LastSnapshot last = lastSnapshot;
+        return last == null ? null : last.snapshot();
     }
 
     /** The most recent scan of this server session, with per-chunk details, or null. */
@@ -111,7 +133,9 @@ public final class ScanService {
         UUID playerId = starter instanceof Player p ? p.getUniqueId() : null;
         AtomicBoolean cancelled = new AtomicBoolean();
         CompletableFuture<ScanResult> future = new CompletableFuture<>();
-        running = new Running(id, cancelled, future);
+        AtomicInteger doneFiles = new AtomicInteger();
+        AtomicInteger totalFiles = new AtomicInteger();
+        running = new Running(id, cancelled, future, Instant.now(), doneFiles, totalFiles);
 
         BossBar bar = BossBar.bossBar(plugin.messages().get("scan.bossbar",
                         Placeholder.unparsed("done", "0"), Placeholder.unparsed("total", "?")),
@@ -123,6 +147,8 @@ public final class ScanService {
 
         AtomicInteger lastPercent = new AtomicInteger(-1);
         Scanner.Listener listener = (done, total) -> {
+            totalFiles.set(total);
+            doneFiles.set(done);
             int percent = total == 0 ? 100 : (int) (done * 100L / total);
             int previous = lastPercent.get();
             if (percent == previous || !lastPercent.compareAndSet(previous, percent)) {

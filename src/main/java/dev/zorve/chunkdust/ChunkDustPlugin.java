@@ -2,6 +2,7 @@ package dev.zorve.chunkdust;
 
 import dev.zorve.chunkdust.command.DustCommand;
 import dev.zorve.chunkdust.config.PluginConfig;
+import dev.zorve.chunkdust.gui.Gui;
 import dev.zorve.chunkdust.message.Messages;
 import dev.zorve.chunkdust.protection.ProtectionService;
 import dev.zorve.chunkdust.report.ReportStore;
@@ -27,6 +28,7 @@ public final class ChunkDustPlugin extends JavaPlugin {
     private ScanService scanService;
     private TrimService trimService;
     private TrimStartup.Run startupRun;
+    private Gui gui;
 
     @Override
     public void onLoad() {
@@ -56,12 +58,16 @@ public final class ChunkDustPlugin extends JavaPlugin {
             command.sendStartupRun(getServer().getConsoleSender(), startupRun);
             getServer().getPluginManager().registerEvents(new StartupRunNotice(this, command::sendStartupRun, startupRun), this);
         }
+        gui = new Gui(this, command);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
                 event -> command.register(event.registrar()));
     }
 
     @Override
     public void onDisable() {
+        if (gui != null) {
+            gui.closeAll();
+        }
         if (scanService != null) {
             scanService.shutdown();
         }
@@ -114,6 +120,11 @@ public final class ChunkDustPlugin extends JavaPlugin {
 
     public ScanService scanService() {
         return scanService;
+    }
+
+    /** The menus, or null before the plugin is enabled. */
+    public Gui gui() {
+        return gui;
     }
 
     public TrimService trimService() {

@@ -52,8 +52,24 @@ public final class Messages {
     }
 
     public Component get(String key, TagResolver... resolvers) {
+        return parse(raw(key), resolvers);
+    }
+
+    /** Renders MiniMessage text with the prefix and the given placeholders. */
+    public Component parse(String text, TagResolver... resolvers) {
         TagResolver prefix = Placeholder.parsed("prefix", config.getString("prefix", ""));
-        return miniMessage.deserialize(raw(key), TagResolver.resolver(prefix, TagResolver.resolver(resolvers)));
+        return miniMessage.deserialize(text, TagResolver.resolver(prefix, TagResolver.resolver(resolvers)));
+    }
+
+    /**
+     * The lines of a key: a YAML list, or a string split at line breaks. A missing key gives one visible
+     * marker line.
+     */
+    public java.util.List<String> rawLines(String key) {
+        if (config.isList(key)) {
+            return config.getStringList(key);
+        }
+        return java.util.List.of(raw(key).split("\n", -1));
     }
 
     public void send(CommandSender sender, String key, TagResolver... resolvers) {

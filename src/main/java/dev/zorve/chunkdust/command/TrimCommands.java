@@ -29,7 +29,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /** /dust run, /dust confirm, /dust cancel and /dust status. */
-final class TrimCommands {
+public final class TrimCommands {
 
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm");
 
@@ -111,11 +111,15 @@ final class TrimCommands {
             case ALREADY_QUEUED -> sendAlreadyQueued(sender);
             case FAILED -> msg().send(sender, "trim.queue-failed",
                     Placeholder.unparsed("error", String.valueOf(confirmed.error())));
-            case QUEUED -> queued(sender, confirmed.job());
+            case QUEUED -> onQueued(sender, confirmed.job());
         }
     }
 
-    private void queued(CommandSender sender, TrimJob job) {
+    /**
+     * Tells everyone who should know that a trim was queued and restarts the server if the config says so.
+     * Used by /dust confirm and the menu.
+     */
+    public void onQueued(CommandSender sender, TrimJob job) {
         TagResolver[] values = {
                 Placeholder.unparsed("id", job.id()),
                 Placeholder.unparsed("by", job.createdBy()),
@@ -130,20 +134,25 @@ final class TrimCommands {
         }
         notifyOthers(sender, "trim.notify-queued", values);
         if (trims().restartsAfterQueue()) {
-            trims().restartSoon(() -> {
-                msg().send(Bukkit.getConsoleSender(), "trim.restarting");
-                for (Player player : Bukkit.getOnlinePlayers()) {
-                    plugin.tasks().forPlayer(player, () -> msg().send(player, "trim.restarting"));
-                }
-            });
+            restartNow();
         } else {
             msg().send(sender, "trim.queued-later");
         }
     }
 
+    /** Restarts the server in a few seconds (to run the queued trim) and tells everyone online. */
+    public void restartNow() {
+        trims().restartSoon(() -> {
+            msg().send(Bukkit.getConsoleSender(), "trim.restarting");
+            for (Player player : Bukkit.getOnlinePlayers()) {
+                plugin.tasks().forPlayer(player, () -> msg().send(player, "trim.restarting"));
+            }
+        });
+    }
+
     // ---- cancel ----
 
-    void cancel(CommandSender sender) {
+    public void cancel(CommandSender sender) {
         String id;
         try {
             id = trims().store().pending().map(TrimJob::id).orElse(null);

@@ -41,6 +41,10 @@ public final class DustCommand {
     public static final String PERM_CANCEL = "chunkdust.cancel";
     public static final String PERM_STATUS = "chunkdust.status";
     public static final String PERM_NOTIFY = "chunkdust.notify";
+    public static final String PERM_GUI = "chunkdust.gui";
+    public static final String PERM_SETTINGS = "chunkdust.settings";
+    public static final String PERM_PROTECT_TELEPORT = "chunkdust.protect.teleport";
+    public static final String PERM_RESTART = "chunkdust.restart";
 
     /** Biggest radius for /dust protect here, in chunks. */
     private static final int MAX_ZONE_RADIUS = 1024;
@@ -63,7 +67,7 @@ public final class DustCommand {
 
     public void register(Commands registrar) {
         LiteralCommandNode<CommandSourceStack> root = Commands.literal("chunkdust")
-                .executes(run(this::sendHelp)) // Phase 4: players get the menu here.
+                .executes(run(this::openMenuOrHelp))
                 .then(Commands.literal("help").executes(run(this::sendHelp)))
                 .then(scanNode())
                 .then(runNode())
@@ -147,6 +151,31 @@ public final class DustCommand {
                             trims.run(ctx.getSource().getSender(), world, arg(ctx, "time"));
                             return Command.SINGLE_SUCCESS;
                         }));
+    }
+
+    public ScanCommands scans() {
+        return scans;
+    }
+
+    public TrimCommands trims() {
+        return trims;
+    }
+
+    public CheckCommand check() {
+        return check;
+    }
+
+    public ProtectionCommands protections() {
+        return protections;
+    }
+
+    /** /dust on its own: the menu for players who may open it, the help for everyone else. */
+    private void openMenuOrHelp(CommandSender sender) {
+        if (sender instanceof Player player && player.hasPermission(PERM_GUI) && plugin.gui() != null) {
+            plugin.gui().openMain(player);
+        } else {
+            sendHelp(sender);
+        }
     }
 
     /** Tells a player or the console what the trim at this start did (used when admins join). */
@@ -382,7 +411,7 @@ public final class DustCommand {
         };
     }
 
-    private void sendHelp(CommandSender sender) {
+    public void sendHelp(CommandSender sender) {
         Messages msg = plugin.messages();
         msg.send(sender, "help.header",
                 Placeholder.unparsed("version", plugin.getPluginMeta().getVersion()));
@@ -441,7 +470,7 @@ public final class DustCommand {
                 Placeholder.component("description", msg.get("help.commands." + key)));
     }
 
-    private void reload(CommandSender sender) {
+    public void reload(CommandSender sender) {
         try {
             int warnings = plugin.reloadAll();
             plugin.messages().send(sender, "general.reloaded");
